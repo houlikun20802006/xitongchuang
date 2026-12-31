@@ -140,6 +140,47 @@
   .canvas.tool-pan #winSvg{ cursor:grab; }
   .canvas.tool-pan.panning #winSvg{ cursor:grabbing; }
   .canvas.tool-select #winSvg{ cursor:default; }
+  /* 清单窗型左右切换箭头 */
+  .nav-arrow{ position:absolute; top:50%; transform:translateY(-50%); z-index:20;
+    width:38px; height:38px; border:1px solid var(--panel-border); border-radius:50%;
+    background:#fff; color:#262b33; font-size:22px; line-height:1; cursor:pointer;
+    box-shadow:0 2px 10px rgba(0,0,0,.15); display:flex; align-items:center; justify-content:center; }
+  .nav-arrow:hover{ background:#f3f6f8; border-color:var(--accent); }
+  .nav-arrow:disabled{ opacity:.35; cursor:not-allowed; }
+  .nav-prev{ left:10px; } .nav-next{ right:10px; }
+  /* 窗型图纸输出：A4 网格 */
+  .a4-sheet{ background:#f3f4f6; padding:16px; }
+  .a4-page{ position:relative; background:#fff; margin:0 auto 16px; width:210mm; height:297mm; padding:12mm; overflow:hidden; box-sizing:border-box;
+    box-shadow:0 2px 10px rgba(0,0,0,.12); display:flex; flex-direction:column; }
+  .a4-grid{ display:grid; gap:6mm 8mm; align-content:start; }
+  .out-cell{ display:grid; grid-template-columns:minmax(0,1fr) 42mm; gap:6px; align-items:center; min-height:0;
+    overflow:hidden; border:1px dashed #d4d9e0; border-radius:8px; padding:8px; }
+  .out-draw{ display:flex; flex-direction:column; align-items:center; justify-content:center; min-width:0; min-height:0; height:100%; overflow:hidden; }
+  .out-cell.solo{ grid-template-columns:minmax(0,1fr); gap:0; }
+  .out-cell.solo .out-detail{ display:none; }
+  .out-cell.solo .out-cap{ font-size:13px; }
+  .out-svg{ width:100%; height:100%; flex:1; min-height:0; display:block; }
+  .out-cap{ font-size:11.5px; color:#262b33; margin-top:2px; white-space:nowrap; }
+  /* 每页右下角页码：第 X 页 / 共 Y 页 */
+  .a4-pagenum{ position:absolute; right:12mm; bottom:5mm; font-size:9.5px; color:#5a6472; letter-spacing:.3px; }
+  /* 缩略图右侧的型材下料明细 */
+  .out-detail{ border-left:1px solid #e3e7ec; padding-left:6px; font-size:9px; line-height:1.45;
+    color:#2b3340; overflow:hidden; }
+  .out-dhead{ font-weight:600; font-size:9px; color:#3a414c; margin-bottom:2px;
+    border-bottom:1px solid #e3e7ec; padding-bottom:2px; white-space:nowrap; }
+  .out-drow{ display:flex; justify-content:space-between; gap:4px; }
+  .out-drow span:first-child{ color:#4a5563; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .out-drow span:last-child{ font-variant-numeric:tabular-nums; white-space:nowrap; }
+  /* A4 图框标题栏 */
+  .a4-title{ border:1.5px solid #2f3b4a; margin-bottom:8mm; }
+  .a4-title-main{ display:flex; justify-content:space-between; gap:12px;
+    padding:7px 12px; border-bottom:1px solid #2f3b4a; font-weight:700; font-size:14px; }
+  .a4-title-main .t-date{ font-weight:400; font-size:12px; color:#3a414c; }
+  .a4-title-table{ width:100%; border-collapse:collapse; font-size:12px; }
+  .a4-title-table td{ border:1px solid #2f3b4a; padding:5px 10px; }
+  .a4-title-table td.t-label{ background:#eef2f6; font-weight:600; white-space:nowrap; width:13%; }
+  .a4-title-table td.t-val{ color:#262b33; }
+  .out-layout.active, .out-mode.active{ background:var(--accent); color:#fff; border-color:var(--accent-dark); }
   /* DIY 专注模式：隐藏左右栏与底部公式栏，绘图区占满；右上角悬浮退出按钮 */
   body.diy-mode .left, body.diy-mode .right, body.diy-mode .formula-bar{ display:none; }
   body.diy-mode .canvas{ background:#fff; }
@@ -174,6 +215,8 @@
   .left table th, .left table td{ white-space:nowrap; }
   .left .tbl-wrap{ overflow-x:auto; }
   .sum-total td{ font-weight:700; background:#eef3f9; }
+  .pl-row{ cursor:pointer; }
+  .pl-row.row-active td{ background:#eaf2fb !important; }
 
   /* ============ 状态栏 ============ */
   .statusbar{ display:none; }
@@ -208,8 +251,15 @@
   .lib-group-title{ font-size:12.5px; color:var(--muted); margin-bottom:10px; }
   .lib-group-title b{ color:var(--text); font-weight:600; }
   .lib-cards{ display:flex; flex-wrap:wrap; gap:10px; }
-  .lib-card{ width:84px; min-height:120px; border:1px solid var(--panel-border); border-radius:8px; background:#fff; padding:6px; cursor:pointer; text-align:center; display:flex; flex-direction:column; align-items:center; justify-content:center; }
+  .lib-card{ position:relative; width:84px; min-height:120px; border:1px solid var(--panel-border); border-radius:8px; background:#fff; padding:6px; cursor:pointer; text-align:center; display:flex; flex-direction:column; align-items:center; justify-content:center; }
   .lib-card.wide{ width:178px; }
+  /* 图库窗型删除角标：常显浅灰；第一下变红「删除?」，再点确认，3 秒无操作自动还原 */
+  .lib-card .del-badge{ position:absolute; top:4px; right:4px; height:16px; min-width:16px; padding:0 4px; border-radius:8px;
+    display:flex; align-items:center; justify-content:center; border:1px solid var(--panel-border); background:#fff;
+    color:#9aa1ab; font-size:11px; line-height:1; cursor:pointer; user-select:none; z-index:2; transition:background .12s,color .12s,border-color .12s; }
+  .lib-card .del-badge:hover{ background:#fdecec; border-color:#d64545; color:#d64545; }
+  .lib-card .del-badge.confirm{ background:#d64545; border-color:#d64545; color:#fff; }
+  .lib-del-hint{ font-size:12px; color:var(--muted); margin-bottom:10px; }
   .lib-card:hover{ background:var(--btn-hover); border-color:var(--accent); }
   .lib-card.active{ border-color:var(--accent); box-shadow:0 0 0 2px rgba(47,109,181,.18); }
   .lib-card svg{ width:100%; height:auto; display:block; }
@@ -219,6 +269,35 @@
   /* ============ toast ============ */
   #toast{ position:fixed; left:50%; bottom:56px; transform:translateX(-50%); background:rgba(40,46,54,.94); color:#fff; padding:9px 16px; border-radius:6px; font-size:13px; opacity:0; pointer-events:none; transition:opacity .2s; z-index:200; }
   #toast.show{ opacity:1; }
+
+  /* ============ 打印：仅出窗型图纸，一页一张 A4，不带浏览器页眉页脚 ============ */
+  @media print{
+    @page{ size:A4 portrait; margin:0; }
+    html, body{ height:auto !important; overflow:visible !important; background:#fff !important; margin:0 !important; padding:0 !important; }
+    /* 只留输出页：应用本体、其它弹窗、弹窗标题栏、排布工具栏、toast 全部不参与排版 */
+    body.printing-out > *{ display:none !important; }
+    body.printing-out > #outMask{ display:block !important; }
+    body.printing-out #outMask{ position:static !important; background:#fff !important; padding:0 !important; }
+    body.printing-out #outMask .lib-modal{ position:static !important; width:auto !important; max-width:none !important; max-height:none !important;
+      box-shadow:none !important; border:0 !important; border-radius:0 !important; background:#fff !important; overflow:visible !important; }
+    body.printing-out #outMask .lib-modal-head{ display:none !important; }
+    body.printing-out #outMask .out-toolbar{ display:none !important; }
+    body.printing-out #outMask .lib-modal-body{ padding:0 !important; overflow:visible !important; max-height:none !important; }
+    body.printing-out .a4-sheet{ background:#fff !important; padding:0 !important; }
+    body.printing-out .a4-page{ box-shadow:none !important; margin:0 !important; width:210mm !important; height:297mm !important;
+      padding:12mm !important; page-break-after:always; break-after:page; }
+    body.printing-out .a4-page:last-child{ page-break-after:auto; break-after:auto; }
+  }
+
+  #impJson{ width:100%; min-height:120px; resize:vertical; border:1px solid var(--panel-border); border-radius:6px; padding:8px 10px; font-size:12.5px; font-family:inherit; background:#fff; color:var(--text); }
+  #impJson:focus{ outline:none; border-color:var(--accent); }
+  .imp-err{ color:#c0392b; }
+  .imp-warn{ color:#b8730f; }
+  .imp-ok{ color:#2e7d32; }
+  /* 核对表可编辑单元格：识别值可直接点进去改，改完即刷预览（6.2.112） */
+  .imp-cell{ width:100%; box-sizing:border-box; border:1px solid #cfd8e3; border-radius:4px; padding:2px 5px; font:inherit; font-size:12.5px; color:var(--text); background:#fff; text-align:right; }
+  .imp-cell:hover{ border-color:#9db4cc; }
+  .imp-cell:focus{ outline:none; border-color:var(--accent); box-shadow:0 0 0 2px rgba(47,109,181,.12); }
 </style>
 </head>
 <body>
@@ -231,6 +310,9 @@
       <div class="dropdown">
         <div class="dropdown-item" data-act="新建项目">新建项目</div>
         <div class="dropdown-item" data-act="删除项目">删除项目</div>
+        <div class="dropdown-sep"></div>
+        <div class="dropdown-item" data-act="导入CAD图纸">导入 CAD 图纸</div>
+        <div class="dropdown-item" data-act="导出DXF图纸">导出 DXF 图纸</div>
         <div class="dropdown-sep"></div>
         <div class="dropdown-item" data-act="退出">退出（关闭软件）</div>
       </div>
@@ -295,6 +377,12 @@
     </div>
     <div class="menu" data-menu data-menu-act="report">
       <div class="menu-title">型材汇总</div>
+    </div>
+    <div class="menu" data-menu data-menu-act="output">
+      <div class="menu-title">窗型输出</div>
+    </div>
+    <div class="menu" data-menu data-menu-act="import">
+      <div class="menu-title">草图录入</div>
     </div>
     <span class="app-title">系统窗设计算料软件</span>
   </header>
@@ -364,8 +452,8 @@
     </div>
     <!-- 标注 -->
     <div class="tool-group draw-tools">
-      <button class="tbtn" data-tog="total" title="显示/隐藏外包总尺寸"><span class="ico">↔</span>总尺寸</button>
-      <button class="tbtn" data-tog="bay" title="显示/隐藏分格尺寸"><span class="ico">⇼</span>分格尺寸</button>
+      <button class="tbtn active" data-tog="total" title="显示/隐藏外包总尺寸"><span class="ico">↔</span>总尺寸</button>
+      <button class="tbtn active" data-tog="bay" title="显示/隐藏分格尺寸"><span class="ico">⇼</span>分格尺寸</button>
     </div>
   </div>
 
@@ -425,7 +513,7 @@
       <div class="panel-sec">
         <h3>分格尺寸录入</h3>
         <div class="row2">
-          <div class="field"><label>窗编号</label><input id="inpCode" placeholder="如 C7"></div>
+          <div class="field"><label>窗编号</label><input id="inpCode" placeholder="自动 C1，可改文字如 客厅窗"></div>
           <div class="field"><label>樘数</label><input id="inpQty" value="1"></div>
         </div>
         <div class="row2">
@@ -441,6 +529,7 @@
           <div class="field" id="fieldBot"><label>下亮高</label><input id="inpBot" placeholder="自动反推" disabled></div>
         </div>
         <button class="lib-btn lib-btn-primary dim-save" id="btnSaveDim">保存尺寸</button>
+        <button class="lib-btn dim-new" id="btnNewRow" style="display:none" title="结束覆盖这一行，开始录入新的一樘">＋新建一樘</button>
       </div>
     </aside>
 
@@ -509,6 +598,8 @@
             <text x="128" y="240" font-size="12" fill="#7a828d" text-anchor="end">829</text>
             <text x="128" y="390" font-size="12" fill="#7a828d" text-anchor="end">439</text>
           </svg>
+          <button id="navPrev" class="nav-arrow nav-prev" type="button" aria-label="上一窗型">‹</button>
+          <button id="navNext" class="nav-arrow nav-next" type="button" aria-label="下一窗型">›</button>
         </div>
         <div class="formula-bar" id="formulaBar">
           <div class="fb-head" id="fbHead"><span class="tri" id="fbTri">▾</span>下料公式核对（框 / 梃 / 扇）</div>
@@ -733,6 +824,117 @@
   </div>
 </div>
 
+<!-- ===== 窗型图纸输出（A4 网格排版） ===== -->
+<div class="lib-mask" id="outMask">
+  <div class="lib-modal" style="width:min(1000px,95vw)">
+    <div class="lib-modal-head">
+      <h3>窗型图纸输出（A4）</h3>
+      <button class="lib-modal-close" id="outClose" aria-label="关闭">✕</button>
+    </div>
+    <div class="lib-modal-body">
+      <div class="out-toolbar" style="display:flex;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap">
+        <span style="font-size:13px">图纸类型：</span>
+        <div id="outModes" style="display:flex;gap:6px;flex-wrap:wrap;margin-right:6px">
+          <button class="mini-btn out-mode" type="button" data-mode="prod">生产图纸（车间）</button>
+          <button class="mini-btn out-mode" type="button" data-mode="cust">客户图纸（无下料）</button>
+        </div>
+        <span style="font-size:13px">排布：</span>
+        <div id="outLayouts" style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="mini-btn out-layout" type="button" data-rows="4" data-cols="2">4 行 × 2 列</button>
+          <button class="mini-btn out-layout" type="button" data-rows="3" data-cols="2">3 行 × 2 列</button>
+          <button class="mini-btn out-layout" type="button" data-rows="2" data-cols="2">2 行 × 2 列</button>
+          <button class="mini-btn out-layout" type="button" data-rows="2" data-cols="1">两行单列排布</button>
+        </div>
+        <span id="outMeta" style="color:var(--muted);font-size:12px"></span>
+        <button class="mini-btn" id="outPrint" type="button" style="margin-left:auto">打印 / 导出 PDF</button>
+      </div>
+      <div class="a4-sheet" id="outSheet"></div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ===== 草图 / 照片录入（识别结果核对） ===== -->
+<div class="lib-mask" id="impMask">
+  <div class="lib-modal" style="width:min(980px,96vw)">
+    <div class="lib-modal-head">
+      <h3>草图 / 照片录入 · 识别结果核对</h3>
+      <button class="lib-modal-close" id="impClose" aria-label="关闭">✕</button>
+    </div>
+    <div class="lib-modal-body">
+      <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap">
+        <div style="flex:1 1 420px;min-width:320px">
+          <div class="field">
+            <label>识别 JSON（多模态识别结果；数字以手写标注为准，不按手绘比例反推）</label>
+            <textarea id="impJson" rows="7" placeholder='{"winCode":"C1","qty":1,"matchLibId":47,"topology":{"v":[],"h":[{"y":1200,"x0":0,"x1":1800}],"open":[[0,0,1800,1200,"left-tilt"]],"mirror":false},"dims":{"W":1800,"H":1500,"sw":1800,"sh":1200,"top":0,"bot":300},"confidence":{"W":0.95,"H":0.9,"sw":0.8},"notes":""}'></textarea>
+          </div>
+          <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center">
+            <button class="mini-btn" id="impSample" type="button">填入示例</button>
+            <button class="mini-btn" id="impValidate" type="button">校验解析</button>
+            <button class="mini-btn" id="impClear" type="button">清空</button>
+            <span id="impMeta" style="color:var(--muted);font-size:12px"></span>
+          </div>
+          <div class="tbl-wrap" id="impReviewWrap" style="display:none">
+            <table>
+              <thead><tr><th>字段</th><th>识别值</th><th>置信</th><th>校核 / 提示</th></tr></thead>
+              <tbody id="impReviewBody"></tbody>
+            </table>
+          </div>
+          <div id="impNote" style="margin-top:10px;font-size:12px;color:var(--muted);white-space:pre-wrap"></div>
+        </div>
+        <div style="flex:0 0 340px;min-width:300px">
+          <div style="margin-bottom:6px">
+            <div style="font-size:12.5px;font-weight:600">窗型预览</div>
+            <div id="impPrevMeta" style="margin-top:2px;font-size:11.5px;color:var(--muted);line-height:1.5"></div>
+          </div>
+          <div id="impPrevWrap" style="border:1px solid var(--panel-border);border-radius:8px;background:#fbfcfd;padding:6px">
+            <svg id="impPrevSvg" viewBox="0 0 340 300" width="100%" style="display:block"></svg>
+          </div>
+          <div style="margin-top:6px;font-size:11.5px;color:var(--muted);line-height:1.55">按识别到的拓扑与尺寸示意；分格精确值以左侧核对表为准，异形框不在预览内绘制。</div>
+        </div>
+      </div>
+    </div>
+    <div class="lib-modal-foot">
+      <button class="lib-btn lib-btn-ghost" id="impCancel">取消</button>
+      <button class="lib-btn lib-btn-ghost" id="impApply" disabled>仅试填到录入区</button>
+      <button class="lib-btn lib-btn-primary" id="impSave" disabled>确认保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== CAD 图纸导入 / 导出（二期功能占位，入口已挂菜单） ===== -->
+<div class="lib-mask" id="cadMask">
+  <div class="lib-modal" style="width:min(640px,94vw)">
+    <div class="lib-modal-head">
+      <h3>导入 CAD 图纸（DWG / DXF）· 功能已排期</h3>
+      <button class="lib-modal-close" id="cadClose" aria-label="关闭">✕</button>
+    </div>
+    <div class="lib-modal-body">
+      <div style="font-size:13px;line-height:1.75;color:var(--text)">
+        <p style="margin:0 0 10px">入口已挂在「文件」菜单，功能本身尚未接入（按 2026-12-30 的决定：先占位，等和 CADCraft 一起做时一并实现）。</p>
+        <p style="margin:0 0 6px"><b>计划能力</b></p>
+        <ul style="margin:0 0 12px;padding-left:18px">
+          <li>选本地 .dxf / .dwg 文件，解析 LINE / ARC / LWPOLYLINE 几何</li>
+          <li>按实际毫米坐标还原框外包宽高、竖梃横梃位置、开启扇分格</li>
+          <li>生成窗型草稿：能对上图库的自动匹配编号，对不上的进 DIY 画布补拓扑</li>
+          <li>异形边（圆弧 / 三角 / 斜边）标为待人工确认，不自动进算料</li>
+          <li>确认后走既有 win.entry → 下料明细 / 型材汇总 / 玻璃清单</li>
+        </ul>
+        <p style="margin:0 0 6px"><b>与 CADCraft 的分工（备忘口径）</b></p>
+        <ul style="margin:0 0 12px;padding-left:18px">
+          <li>CADCraft 负责自由几何绘制、捕捉、DXF/DWG 读写（Rust + WebAssembly，MIT/Apache-2.0 开源）</li>
+          <li>本软件负责窗型拓扑、算料公式、项目汇总与出图</li>
+          <li>两者接口 = DXF 文件，不做 UI 合并、不嵌内核</li>
+        </ul>
+        <p style="margin:0;color:var(--muted)">占位版号：6.2.109　　详细方案见《系统窗设计算料软件-设计备忘.md》11.13</p>
+      </div>
+    </div>
+    <div class="lib-modal-foot">
+      <button class="lib-btn lib-btn-primary" id="cadOk">知道了</button>
+    </div>
+  </div>
+</div>
+
 <script>
   // ===== 菜单下拉 =====
   const toolbarEl=document.querySelector('.toolbar');
@@ -751,6 +953,8 @@
         return;
       }
       if(act==='report'){ openReport(); return; }
+      if(act==='output'){ openOutput(); return; }
+      if(act==='import'){ impOpen(); return; }
       if(m.classList.contains('open')){ m.classList.remove('open'); }
       else { if(document.body.classList.contains('diy-mode')) exitDiyMode(); openMenu(); }
     });
@@ -847,7 +1051,7 @@
     toast('已清空当前图形');
   }
   let gridOn=true;
-  let showTotal=false, showBay=false, ortho=false, angleSnap=false, snapOn=false;
+  let showTotal=true, showBay=true, ortho=false, angleSnap=false, snapOn=false;
   function toggleDim(which){
     if(which==='total') showTotal=!showTotal;
     else if(which==='bay') showBay=!showBay;
@@ -907,11 +1111,20 @@
     const margin=0.14; // 四周留边比例
     const kx=(800*(1-2*margin))/fw, ky=(520*(1-2*margin))/fh;
     let k=Math.min(kx,ky);
-    k=Math.min(4,Math.max(0.3,k));
+    k=Math.min(4,Math.max(0.01,k));
     const cx=(x0+x1)/2, cy=(y0+y1)/2;
     view.k=k;
     view.px=400/k-cx; view.py=260/k-cy;
     applyView(); renderDraft();
+  }
+  // ===== CAD 图纸导入 / 导出：二期功能占位弹窗（6.2.109） =====
+  const cadMask=document.getElementById('cadMask');
+  function cadOpen(kind){ if(!cadMask) return; const h=cadMask.querySelector('.lib-modal-head h3'); if(h) h.textContent=(kind==='export'?'导出 DXF 图纸':'导入 CAD 图纸（DWG / DXF）')+' · 功能已排期'; cadMask.classList.add('show'); }
+  function cadClose(){ if(cadMask) cadMask.classList.remove('show'); }
+  if(cadMask){
+    document.getElementById('cadClose').onclick=cadClose;
+    document.getElementById('cadOk').onclick=cadClose;
+    cadMask.addEventListener('click',e=>{ if(e.target===cadMask) cadClose(); });
   }
   function runAction(a){
     switch(a){
@@ -931,7 +1144,8 @@
       case '分格尺寸': toggleDim('bay'); break;
       case '居中显示': centerView(); break;
       case '缩放重置': toast('「缩放重置」原型阶段待接入'); break;
-      case '导入 CAD（DWG/DXF）': case '导出 DXF': toast('「'+a+'」二期功能，暂未开放'); break;
+      case '导入CAD图纸': case '导入 CAD（DWG/DXF）': cadOpen('import'); break;
+      case '导出DXF图纸': case '导出 DXF': cadOpen('export'); break;
       default: toast('「'+a+'」原型阶段待接入');
     }
   }
@@ -1019,10 +1233,10 @@
     {label:'扇单边修正 邻接梃', expr:'−B/2 + E', ins:'ST', note:''},
     {label:'扇横料长（上下）', expr:'扇宽 w − 宽向端1节点 − 端2节点', ins:'SK', note:'扇下料总长'},
     {label:'扇竖料长（左右）', expr:'扇高 h − 高向端1节点 − 端2节点', ins:'ST', note:'扇下料总长'},
-    {label:'窗框竖压线', expr:'净高 − 端扣(邻框 A / 邻梃 B/2)', ins:'A/B', note:'固定格 2 根，90° 直切'},
-    {label:'窗框横压线', expr:'净宽 − 端扣(邻框 A / 邻梃 B/2) − 2×压线高', ins:'压线高', note:'固定格 2 根'},
-    {label:'扇竖压线', expr:'竖扇长 − 2×C(扇小面)', ins:'C', note:'扇格 2 根'},
-    {label:'扇横压线', expr:'扇横料长 − 2×C − 2×压线高', ins:'C', note:'扇格 2 根'},
+    {label:'窗框竖压线', expr:'净高 − 端扣(邻框 A / 邻梃 B/2) − 2×压线高', ins:'A/B、压线高', note:'横压线通长，竖压线顶到横压线，2 根'},
+    {label:'窗框横压线', expr:'净宽 − 端扣(邻框 A / 邻梃 B/2)', ins:'A/B', note:'通长，2 根，90° 直切'},
+    {label:'扇竖压线', expr:'竖扇长 − 2×C(扇小面) − 2×压线高', ins:'C、压线高', note:'扇格 2 根'},
+    {label:'扇横压线', expr:'扇横料长 − 2×C', ins:'C', note:'通长，扇格 2 根'},
     {label:'玻璃宽', expr:'B − 2×嵌入量', ins:'嵌入量', note:'嵌入量 15/边'},
     {label:'玻璃高', expr:'Hc − 2×嵌入量', ins:'嵌入量', note:'嵌入量 15/边'},
   ];
@@ -1154,6 +1368,7 @@
   let selDrag=false; // 左键是否按住（按住才拖动，悬停不触发）
   let frameEdit=false; // 框是否处于「双击进入」的顶点/中点把手编辑态；单击仅整体选中
   let lastFrameClick=null; // 记录上一次框选中时间/位置，用于在 mousedown 内手动判定双击（不依赖原生 dblclick）
+  let lastPlClick=null;    // 清单行单击时间/序号，用于手动判定双击回填（行会重绘，原生 dblclick 不可靠）
   let lastMouse={x:0,y:0}; // 最后一次光标页面坐标，用于浮层定位
   let snapMark=null;      // 当前光标捕捉到的特征点 {x,y,feature}，画布上显示高亮标识
   let bulgePending=null;  // 中点拖拽松开后待成形的异形状态
@@ -1187,47 +1402,93 @@
     const hasH=win.h.length>0;
     return {nSash, fullSash, hasH};
   }
+  // 图库竖梃元组：number = 通高竖梃（y0=0,y1=1）；{x,y0,y1} = 只在该纵向区间内（T 字，止于横梃）
+  function vSegOf(p){
+    if(p==null||p==='') return null;
+    if(typeof p==='number') return {x:p, y0:0, y1:1};
+    const x=Number(p.x);
+    if(!isFinite(x)) return null;
+    return {x, y0:(p.y0==null?0:Number(p.y0)), y1:(p.y1==null?1:Number(p.y1))};
+  }
+  function vSegsOf(list){ return (Array.isArray(list)?list:[]).map(vSegOf).filter(s=>s&&isFinite(s.x)); }
+  function vXsOf(list){ return vSegsOf(list).map(s=>s.x); }
+  // 某高度 y 处真正“穿过”的竖梃（止于该高度的竖梃算 T 字，不切断该处横梃）
+  function vXsAt(list,y){ return vSegsOf(list).filter(s=>{
+    if(s.y0<=0.002 && s.y1>=0.998) return true;        // 通高竖梃：任何高度的横梃都要在它这里断开
+    return s.y0<y-0.002 && s.y1>y+0.002;               // 区间竖梃：真正穿过该高度才断开，止于此 = T 字
+  }).map(s=>s.x); }
   // 从图库窗型元组解析出算料 layout（原型简化：邻接按是否贴框边判定，固定格按竖梃切列）
   function parseLayout(it, dim){
     const W=dim.W, H=dim.H;
     const top=Number(dim.top)||0, bot=Number(dim.bot)||0;
     const bodyH=Math.max(0, H-top-bot);   // 去掉上/下亮后的主体净高
     const shp=shapeOf(it);
-    const vMullion = it.v.map(()=>({adjL:'K',adjR:'K'}));
-    // 横梃段按竖梃位置断开分段：返回左右小段，两端邻框(K)/邻梃(T)
-    const splitBar=(x0,x1)=>{
-      const cuts=[x0, ...it.v.filter(p=>p>x0+0.001 && p<x1-0.001), x1].sort((m,n)=>m-n);
+    const vSegs = vSegsOf(it.v);          // 竖梃：可通高，也可只在一段纵向区间内（T 字，止于横梃）
+    // 录入扇高 < 主体净高、且窗型没有自带分界梃：余量按“下方补亮”处理，补一根横梃与整宽固定玻璃
+    const shIn = (dim.sh && shp.nSash===1) ? Math.min(Number(dim.sh), bodyH) : null;
+    const extraH = (shIn!=null && shIn<bodyH-0.5 && it.h.length===0) ? Math.round(bodyH-shIn) : 0;
+    // 纵向映射：录入上/下亮或扇高时，元组里偏上的横梃对齐扇顶、偏下的对齐扇底（与画布完全同口径）
+    const userVert = (top>0 || bot>0 || Number(dim.sh)>0);
+    const AY = H? top/H : 0;
+    // 主体底：录入了扇高就用扇底，否则就是（窗高−下亮）
+    const BY = H? Math.min(1, (top+(Number(dim.sh)|| Math.max(0,(H-top-bot))))/H) : 1;
+    // 横向分界梃纵向映射：只有“扇确实没占满主体”时才把梃拉到扇顶/扇底，否则保持元组原位不变
+    const vOff = (BY-AY) < 0.999;
+    const mapY = y => (userVert && vOff) ? (y<=0.5? AY : BY) : y;
+    // 竖梃下料区间：元组给的 y0/y1；补出下亮时通高竖梃止于扇底那根横梃
+    const vMullion = vSegs.map(sg=>{
+      let y0=sg.y0, y1=sg.y1;
+      if(extraH>0 && y0<0.002) y1=Math.min(y1, BY);
+      return { adjL:'K', adjR:'K', y0, y1, span: Math.round((y1-y0)*H) };
+    });
+    // 横梃段按“该高度处真正穿过的竖梃”断开分段：十字交叉切断，T 字（竖梃止于此）不断开
+    const splitBar=(x0,x1,yy)=>{
+      const cuts=[x0, ...vXsAt(it.v,yy).filter(p=>p>x0+0.001 && p<x1-0.001), x1].sort((m,n)=>m-n);
       return cuts.slice(0,-1).map((cx,i)=>{
         const nx=cuts[i+1];
         return { w:Math.round((nx-cx)*W), adjL: nearK(cx)?'K':'T', adjR: nearR(nx)?'K':'T' };
       });
     };
-    const hMullion = it.h.map(h=>splitBar(h[1],h[2])).flat();
+    const hMullion = it.h.map(h=>splitBar(h[1],h[2],mapY(h[0]))).flat();
     // 上亮 / 下亮分界梃统一由元组 h 承担；仅当元组无横梃时才兜底补推，避免同一根分界梃出两次
     if(it.h.length===0){
-      if(top>0) hMullion.push(...splitBar(0,1));
-      if(bot>0) hMullion.push(...splitBar(0,1));
+      if(top>0) hMullion.push(...splitBar(0,1,AY));
+      if(bot>0) hMullion.push(...splitBar(0,1,BY));
     }
+    // T 字交叉：竖梃止于这根横梃（未通长），横梃按“通长”整根下料，不在竖梃处截断
+    if(extraH>0) hMullion.push({w:Math.round(W), adjL:'K', adjR:'K', thru:true});
     const sash = it.open.map((c,i)=>{
       const [x0,x1,y0,y1]=c;
-      const w = dim.sw? Number(dim.sw) : Math.round((x1-x0)*W);
-      const h = shp.fullSash ? bodyH : (dim.sh? Number(dim.sh) : Math.round((y1-y0)*bodyH));
+      const cellW = Math.round((x1-x0)*W);
+      // 单扇窗：扇宽按录入值（分格跟着走）；多扇窗仍按原图格宽封顶，避免互相挤爆
+      const nS = shp.nSash;
+      const w = dim.sw
+        ? Math.min(Number(dim.sw), W)          // 只要扇宽 ≤ 窗宽就按录入值，不再按原图格宽封顶
+        : (nS>1 ? cellW : Math.round(W*(x1-x0)));
+      // 扇高：录入了就按录入值算（只要 ≤ 窗高），不再被窗型原图“满高扇”强制等于主体净高
+      const h = dim.sh
+        ? Math.min(Number(dim.sh), H)
+        : (shp.fullSash ? bodyH : Math.round((y1-y0)*bodyH));
       const right=(x0+x1)/2>0.5;
       return { id:'A'+(i+1), w, h,
         wL: nearK(x0)?'K':'T', wR: nearR(x1)?'K':'T',
         hT: nearK(y0)?'K':'T', hB: nearR(y1)?'K':'T',
         dir: right?'右开内倒':'左开内倒', hw:'内开内倒五金' };
     });
-    // 固定玻璃格：主体内按竖梃切列，再按 open 扇区间剔除扇段；扇格玻璃由扇循环单独计，不重复出固定片
-    const glass=[];
-    // 扇区间（比例）：录入扇宽的单扇窗按 sw/W 修正扇边位置，与画布竖梃定位一致
-    const sashRanges = it.open.map(c=>{
+    // 固定玻璃格：把主体按横梃位置分“行带”，每行带内只按“贯穿本行带的竖梃”切列，再剔除扇段。
+    // 这样竖梃止于横梃（T 字）时，横梃另一侧是通宽一整片，不会被那根竖梃切成两半。
+    const sashRX = it.open.map(c=>{
       let x0=c[0], x1=c[1];
       if(dim.sw && shp.nSash===1){
         const sw=Number(dim.sw);
         if(nearK(c[0])) x1=sw/W; else x0=1-sw/W;
       }
       return [x0,x1];
+    });
+    // 扇纵向区间（比例）：录入扇高时用上亮后的实际区间，保证与画布扇框一致
+    const sashRY = it.open.map(c=>{
+      if(Number(dim.sh)>0) return [AY, Math.min(1,(top+Number(dim.sh))/H)];
+      return [c[2], c[3]];   // 未录扇高：用窗型原图扇区间，不做映射
     });
     // 从区间 [a,b] 扣掉所有扇区间，返回剩余固定段
     const subtractRanges=(a,b,ranges)=>{
@@ -1243,19 +1504,51 @@
       });
       return segs;
     };
-    const cuts=[0, ...it.v, 1];
+    const glass=[];
     let fid=1;
-    for(let i=0;i<cuts.length-1;i++){
-      subtractRanges(cuts[i],cuts[i+1],sashRanges).forEach(([a,b])=>{
-        const w=Math.round((b-a)*W);
-        if(w>0 && bodyH>0) glass.push({id:'F'+(fid++), w, h:bodyH,
-          adjL:nearK(a)?'K':'T', adjR:nearR(b)?'K':'T',
-          adjT:top>0?'T':'K', adjB:bot>0?'T':'K'});
-      });
+    // 只有存在“止于横梃的区间竖梃”（T 字）时才按行带分格；其余窗型一律沿用原口径（单行按竖梃切列），零回归
+    const hasSegV = vSegs.some(sg=>sg.y0>0.002 || sg.y1<0.998);
+    if(hasSegV){
+      // 行带边界：主体区间 [AY,BY] 内按横梃 y 分带（上/下亮由下面单独出片，不重复）；行高按整窗高换算
+      // 上亮/下亮由下面单独出片：只有真的录入上/下亮时才把行带收在主体内，否则行带铺满整高
+      const bodyEnd = bot>0? Math.min(1,(H-bot)/H) : 1;
+      const bodyTop = top>0? AY : 0;
+      let rowCuts=[bodyTop, ...it.h.map(h=>mapY(h[0])), ...(extraH>0?[BY]:[]), bodyEnd];
+      rowCuts=[...new Set(rowCuts.filter(y=>y>=bodyTop-1e-4&&y<=bodyEnd+1e-4).map(y=>Math.round(y*1e4)/1e4))].sort((a,b)=>a-b);
+      if(rowCuts.length<2) rowCuts=[bodyTop,bodyEnd];
+      for(let r=0;r<rowCuts.length-1;r++){
+        const ry0=rowCuts[r], ry1=rowCuts[r+1];
+        const rowH=Math.round((ry1-ry0)*H);
+        if(rowH<=0) continue;
+        // 本行带内贯穿的竖梃（止于本行带边界的竖梃不算贯穿，横梃另一侧保持通宽整片）
+        const xs=vSegs.filter(sg=>sg.y0<=ry0+0.004 && sg.y1>=ry1-0.004).map(sg=>sg.x).filter(x=>x>0.004&&x<0.996);
+        const cuts=[0, ...xs, 1].sort((a,b)=>a-b);
+        const inRow=sashRX.filter((_,i)=>{ const [y0,y1]=sashRY[i]; return !(y1<=ry0+0.004 || y0>=ry1-0.004); });
+        for(let i=0;i<cuts.length-1;i++){
+          subtractRanges(cuts[i],cuts[i+1],inRow).forEach(([a,b])=>{
+            const w=Math.round((b-a)*W);
+            if(w>0) glass.push({id:'F'+(fid++), w, h:rowH,
+              adjL:nearK(a)?'K':'T', adjR:nearR(b)?'K':'T',
+              adjT:(ry0>0.004||top>0)?'T':'K', adjB:(ry1<0.996||bot>0)?'T':'K'});
+          });
+        }
+      }
+    } else {
+      const cuts=[0, ...vXsOf(it.v), 1];
+      for(let i=0;i<cuts.length-1;i++){
+        subtractRanges(cuts[i],cuts[i+1],sashRX).forEach(([a,b])=>{
+          const w=Math.round((b-a)*W);
+          const hh = extraH>0 ? Math.round(shIn) : bodyH;
+          if(w>0 && bodyH>0) glass.push({id:'F'+(fid++), w, h:hh,
+            adjL:nearK(a)?'K':'T', adjR:nearR(b)?'K':'T',
+            adjT:top>0?'T':'K', adjB:(bot>0||extraH>0)?'T':'K'});
+        });
+      }
+      if(extraH>0) glass.push({id:'F'+(fid++), w:W, h:extraH, bot:true, adjL:'K',adjR:'K',adjT:'T',adjB:'K'});
     }
     if(top>0) glass.push({id:'F'+(fid++), w:W, h:top, top:true, adjL:'K',adjR:'K',adjT:'K',adjB:'T'});
     if(bot>0) glass.push({id:'F'+(fid++), w:W, h:bot, bot:true, adjL:'K',adjR:'K',adjT:'T',adjB:'K'});
-    return { W, H, bodyH, top, bot, vMullion, hMullion, sash, glass };
+    return { W, H, bodyH, top, bot, vStopH: extraH>0? Math.round(shIn) : null, vMullion, hMullion, sash, glass };
   }
   function currentLayout(){
     if(!curWin){
@@ -1280,9 +1573,13 @@
       detail.push({code:'5801',name:'上/下框',orient:'横',len:layout.W,qty:2});
       detail.push({code:'5801',name:'左/右框',orient:'竖',len:layout.H,qty:2});
     }
-    // 竖梃（框→框，通高）
-    layout.vMullion.forEach(()=>{
-      detail.push({code:'5803',name:'竖梃',orient:'竖',len:Math.round(layout.H-2*TK),qty:1});
+    // 竖梃：正常通高（框→框）；若下方补出了整宽固定段（扇高不足整高），竖梃只到那根横梃
+    layout.vMullion.forEach(m=>{
+      const full=Math.round(layout.H-2*TK);
+      // 竖梃按自己的纵向区间下料：通高=整窗高；止于横梃（T 字）的只量到该横梃
+      const span=(m && m.span!=null)? Math.round(m.span) : (full+2*TK);
+      const len=Math.max(0, Math.min(full, Math.round(span-2*TK)));
+      detail.push({code:'5803',name:'竖梃',orient:'竖',len,qty:1});
     });
     // 横梃（按左右两端邻接节点）
     layout.hMullion.forEach(m=>{
@@ -1297,20 +1594,21 @@
       detail.push({code:'5802',name:'竖扇（左右）',orient:'竖',len:Math.round(lenV),qty:2});
     });
     // 压线分两类：窗框压线（框型材 + 中梃，固定格）/ 扇压线（开启扇格）
-    // 框压线端扣：邻框扣框小面 A，邻梃扣梃小面一半 B/2；横压线再减两侧竖压线高 2×beadH
+    // 框压线端扣：邻框扣框小面 A，邻梃扣梃小面一半 B/2
+    // 压线搭接口径（用户 12-31 定）：横压线通长、竖压线两端各让 1 个压线高 beadH
     const dedFrame=adj=> adj==='K'?A : B/2;
     layout.glass.forEach(g=>{
       if(g.w<=0 || g.h<=0) return;
-      const vLen=g.h-dedFrame(g.adjT)-dedFrame(g.adjB);
-      const hLen=g.w-dedFrame(g.adjL)-dedFrame(g.adjR)-2*beadH;
+      const vLen=g.h-dedFrame(g.adjT)-dedFrame(g.adjB)-2*beadH;
+      const hLen=g.w-dedFrame(g.adjL)-dedFrame(g.adjR);
       detail.push({code:'5805',name:'窗框竖压线',orient:'竖',len:Math.max(0,Math.round(vLen)),qty:2});
       detail.push({code:'5805',name:'窗框横压线',orient:'横',len:Math.max(0,Math.round(hLen)),qty:2});
     });
-    // 扇压线：四边均扣扇小面 C；竖扇压线=竖扇长−2C，横扇压线=扇横料长−2C−2×beadH
+    // 扇压线：四边均扣扇小面 C；横扇压线通长（不扣压线高），竖扇压线两端各让 1 个压线高
     layout.sash.forEach(s=>{
       if(s.w<=0 || s.h<=0) return;
-      const vLen=s.h-2*C;
-      const hLen=s.w-2*C-2*beadH;
+      const vLen=s.h-2*C-2*beadH;
+      const hLen=s.w-2*C;
       detail.push({code:'5805',name:'扇竖压线',orient:'竖',len:Math.max(0,Math.round(vLen)),qty:2});
       detail.push({code:'5805',name:'扇横压线',orient:'横',len:Math.max(0,Math.round(hLen)),qty:2});
     });
@@ -1508,7 +1806,7 @@
     // 按实际毫米尺寸 1:1 绘制（1px=1mm），窗型在画布内居中；大窗型用缩放/平移查看
     const Wmm=Number(dim.W)||520, Hmm=Number(dim.H)||380;
     const L=(800-Wmm)/2, T=(520-Hmm)/2, IW=Wmm, IH=Hmm;
-    let v   = curWin?curWin.v.slice():[0.308];
+    let vSegs = curWin? vSegsOf(curWin.v) : [{x:0.308,y0:0,y1:1}];
     const hRaw = curWin?curWin.h:[[0,0.308,0.21,1],[0,0.308,0.658,1]];
     let open= curWin?curWin.open.map(c=>c.slice()):[[0,0.308,0.21,0.658]];
     const mirror=curWin?curWin.mirror:false;
@@ -1525,21 +1823,46 @@
     }
     // 录入扇宽后：单扇窗竖梃与扇框按 扇宽/窗宽 定位，固定格宽=窗宽−扇宽
     if(curWin && dim.sw && dim.W && shapeOf(curWin).nSash===1){
-      const s=open[0], sw=Number(dim.sw), pw=sw/dim.W;
-      if(nearK(s[0])){ v=[pw]; open=[[0,pw,a,b]]; }
-      else { v=[1-pw]; open=[[1-pw,1,a,b]]; }
+      const s=open[0], sw=Math.min(Number(dim.sw), Wmm), pw=sw/Wmm;
+      // 改竖梃 x 位置时保留元组给的纵向区间（区间竖梃不能被改回通高）
+      const setVX=nx=> vSegs = vSegs.length? vSegs.map(sg=>({x:nx,y0:sg.y0,y1:sg.y1})) : [{x:nx,y0:0,y1:1}];
+      if(pw>=0.999){ vSegs=[]; open=[[0,1,a,b]]; }    // 满宽扇：不再额外画竖梃
+      else if(nearK(s[0])){ setVX(pw); open=[[0,pw,a,b]]; }
+      else { setVX(1-pw); open=[[1-pw,1,a,b]]; }
     }
     // 扇框纵向压到主体区间 [a,b]，扇高变化时扇框上下边跟随
     open.forEach(c=>{ c[2]=a; c[3]=b; });
     // 元组横梃：未录入沿用原图比例；已录入时原图偏上(seg0≤0.5)的分界梃对齐扇顶 a、偏下的对齐扇底 b，避免与扇框边界重复出梃
-    const hMapped=hRaw.map(seg=>({x0:seg[1],x1:seg[2], yp: hasUserSh? (seg[0]<=0.5? a : b) : seg[0]}));
+    const mapHY = y => {
+      if(!hasUserSh) return y;
+      if(y<=0.002) return 0;                       // 贴框顶：不动
+      if(y>=0.998) return 1;                       // 贴框底：不动
+      if(y<=0.5) return (a>0.002? a : y);          // 偏上的分界梃对齐扇顶（有上亮时）
+      return (b<0.998? b : y);                     // 偏下的分界梃对齐扇底，扇占满主体时不动
+    };
+    let hMapped=hRaw.map(seg=>({x0:seg[1],x1:seg[2], yp: mapHY(seg[0])}));
+    // 扇高录入小于整高、窗型又没自带分界梃：扇底补一条通宽横梃（多出来的部分是下方固定玻璃）
+    if(hasUserSh && !hRaw.length && b<0.998 && b>0.002) hMapped=hMapped.concat([{x0:0,x1:1,yp:b,thru:true}]);
     let g='';
     g+=`<rect x="${L}" y="${T}" width="${IW}" height="${IH}" fill="#dff0f2" fill-opacity=".35" stroke="#000000" stroke-width="6" vector-effect="non-scaling-stroke"/>`;
-    v.forEach(p=>{ const x=L+IW*p; g+=`<line x1="${x}" y1="${T}" x2="${x}" y2="${T+IH}" stroke="#000000" stroke-width="5" vector-effect="non-scaling-stroke"/>`; });
+    // 框线宽 6 屏幕 px（non-scaling-stroke），中梃/竖梃端收到框内边，不穿出框外沿
+    const FHALF=3/view.k;
+    // 竖梃端点纵向映射：录入上/下亮或扇高时，mid 端对齐扇顶 a / 扇底 b（与元组横梃同口径）
+    const myYv = y => hasUserSh ? (y<=0.002? (a>0.002? a : 0) : (y>=0.998? 1 : (y<=0.5? (a>0.002? a : y) : (b<0.998? b : y)))) : y;
+    const vSegsM = vSegs.map(sg=>({x:sg.x, y0:myYv(sg.y0), y1:myYv(sg.y1)}));
+    vSegsM.forEach(sg=>{
+      const x=L+IW*sg.x;
+      const ya=T+IH*sg.y0+(sg.y0>0.002?0:FHALF);
+      const yb=T+IH*sg.y1-(sg.y1<0.998?0:FHALF);
+      g+=`<line x1="${x}" y1="${ya}" x2="${x}" y2="${Math.max(ya,yb)}" stroke="#000000" stroke-width="5" vector-effect="non-scaling-stroke"/>`;
+    });
     hMapped.forEach(seg=>{
       const y=T+IH*seg.yp;
       // 横梃在竖梃处断开分段：按当前竖梃位置把该梃段切成左右小段，不贯穿竖梃
-      const cuts=[seg.x0, ...v.filter(p=>p>seg.x0+0.001 && p<seg.x1-0.001), seg.x1].sort((m,n)=>m-n);
+      // 十字交叉（竖梃通长）才在竖梃处断开；T 字交叉（竖梃止于该横梃 / seg.thru）横梃通长不断
+      // 只有真正穿过该高度的竖梃才切断横梃；T 字（竖梃止于此）横梃通长
+      const vCut=vSegsM.filter(sg=>sg.y0<seg.yp-0.002 && sg.y1>seg.yp+0.002).map(sg=>sg.x);
+      const cuts= seg.thru ? [seg.x0, seg.x1] : [seg.x0, ...vCut.filter(p=>p>seg.x0+0.001 && p<seg.x1-0.001), seg.x1].sort((m,n)=>m-n);
       for(let i=0;i<cuts.length-1;i++){
         const x0=L+IW*cuts[i], x1=L+IW*cuts[i+1];
         g+=`<line x1="${x0}" y1="${y}" x2="${x1}" y2="${y}" stroke="#000000" stroke-width="5" vector-effect="non-scaling-stroke"/>`;
@@ -1558,29 +1881,33 @@
     });
     // 外包尺寸标注（不参与镜像翻转）
     let dimLabel='';
-    const hDim=(x0p,x1p,yPix,label)=>{
-      if(!label) return '';
-      const x0=L+IW*x0p, x1=L+IW*x1p, y=yPix;
-      return `<line x1="${x0}" y1="${y}" x2="${x1}" y2="${y}" stroke="#3a414c" stroke-width="0.8"/>`
-        +`<line x1="${x0}" y1="${y-5}" x2="${x0}" y2="${y+5}" stroke="#3a414c" stroke-width="0.8"/>`
-        +`<line x1="${x1}" y1="${y-5}" x2="${x1}" y2="${y+5}" stroke="#3a414c" stroke-width="0.8"/>`
-        +`<text x="${(x0+x1)/2}" y="${y-4}" font-size="11" fill="#262b33" text-anchor="middle">${label}</text>`;
+    // 标注文字反缩放：屏幕字号恒定（不随画布缩放变小），线长/行距仍按模型空间
+    const FZ_TOTAL=16/view.k, FZ_BAY=13/view.k, gapK=1/view.k;
+    // 总尺寸与分格尺寸分两圈：间距随 k 放大，保证两圈字形在屏幕上留足间隙
+    const bayOff  = showBay ? 22*gapK : 0;
+    const totalOff= showBay ? bayOff + FZ_TOTAL + 20*gapK : 22*gapK;
+    // 标注界线基准：左右 = 框外沿（框中心线 ±框半线宽），刻度更长、扎到框线外
+    const XA=L-3/view.k, XB=L+IW+3/view.k, YA=T-3/view.k, YB=T+IH+3/view.k;
+    const hTick=(px,y)=>`<line x1="${L+IW*px}" y1="${y-10*gapK}" x2="${L+IW*px}" y2="${y+10*gapK}" stroke="#3a414c" stroke-width="0.9"/>`;
+    const vTick=(py,x)=>`<line x1="${x-10*gapK}" y1="${T+IH*py}" x2="${x+10*gapK}" y2="${T+IH*py}" stroke="#3a414c" stroke-width="0.9"/>`;
+    const hLabel=(a,b,label)=>{
+      if(label==null||label===''||Number(label)<=0) return '';
+      const x0=L+IW*a, x1=L+IW*b, y=T-bayOff;
+      return `<text x="${(x0+x1)/2}" y="${y-FZ_BAY*0.45}" font-size="${FZ_BAY}" fill="#262b33" text-anchor="middle">${label}</text>`;
     };
-    const vDim=(y0p,y1p,xPix,label)=>{
-      if(!label) return '';
-      const y0=T+IH*y0p, y1=T+IH*y1p, x=xPix;
-      return `<line x1="${x}" y1="${y0}" x2="${x}" y2="${y1}" stroke="#3a414c" stroke-width="0.8"/>`
-        +`<line x1="${x-5}" y1="${y0}" x2="${x+5}" y2="${y0}" stroke="#3a414c" stroke-width="0.8"/>`
-        +`<line x1="${x-5}" y1="${y1}" x2="${x+5}" y2="${y1}" stroke="#3a414c" stroke-width="0.8"/>`
-        +`<text x="${x-10}" y="${(y0+y1)/2}" font-size="11" fill="#262b33" text-anchor="middle" transform="rotate(-90 ${x-10} ${(y0+y1)/2})">${label}</text>`;
+    const vLabel=(a,b,label)=>{
+      if(label==null||label===''||Number(label)<=0) return '';
+      const y0=T+IH*a, y1=T+IH*b, x=L-bayOff;
+      return `<text x="${x-12*gapK}" y="${(y0+y1)/2}" font-size="${FZ_BAY}" fill="#262b33" text-anchor="middle" transform="rotate(-90 ${x-12*gapK} ${(y0+y1)/2})">${label}</text>`;
     };
     if(showTotal){
-      dimLabel+=`<line x1="${L}" y1="${T-30}" x2="${L+IW}" y2="${T-30}" stroke="#3a414c" stroke-width="1"/>`;
-      dimLabel+=`<line x1="${L}" y1="${T-36}" x2="${L}" y2="${T-24}" stroke="#3a414c" stroke-width="1"/><line x1="${L+IW}" y1="${T-36}" x2="${L+IW}" y2="${T-24}" stroke="#3a414c" stroke-width="1"/>`;
-      dimLabel+=`<text x="${L+IW/2}" y="${T-35}" font-size="14" fill="#262b33" text-anchor="middle">${dim.W}</text>`;
-      dimLabel+=`<line x1="${L-34}" y1="${T}" x2="${L-34}" y2="${T+IH}" stroke="#3a414c" stroke-width="1"/>`;
-      dimLabel+=`<line x1="${L-40}" y1="${T}" x2="${L-28}" y2="${T}" stroke="#3a414c" stroke-width="1"/><line x1="${L-40}" y1="${T+IH}" x2="${L-28}" y2="${T+IH}" stroke="#3a414c" stroke-width="1"/>`;
-      dimLabel+=`<text x="${L-40}" y="${T+IH/2}" font-size="14" fill="#262b33" text-anchor="middle" transform="rotate(-90 ${L-40} ${T+IH/2})">${dim.H}</text>`;
+      const ty=T-totalOff, tx=L-totalOff;
+      dimLabel+=`<line x1="${XA}" y1="${ty}" x2="${XB}" y2="${ty}" stroke="#3a414c" stroke-width="1"/>`;
+      dimLabel+=hTick(0,ty)+hTick(1,ty);
+      dimLabel+=`<text x="${L+IW/2}" y="${ty-FZ_TOTAL*0.45}" font-size="${FZ_TOTAL}" fill="#262b33" text-anchor="middle">${dim.W}</text>`;
+      dimLabel+=`<line x1="${tx}" y1="${YA}" x2="${tx}" y2="${YB}" stroke="#3a414c" stroke-width="1"/>`;
+      dimLabel+=vTick(0,tx)+vTick(1,tx);
+      dimLabel+=`<text x="${tx-12*gapK}" y="${T+IH/2}" font-size="${FZ_TOTAL}" fill="#262b33" text-anchor="middle" transform="rotate(-90 ${tx-12*gapK} ${T+IH/2})">${dim.H}</text>`;
     }
     // 有效分格尺寸：录入值优先，未录时按元组原图比例反算默认值，导入即标注全部分格
     const o0b=open[0]||[0,1,0,1];
@@ -1589,21 +1916,40 @@
     const effBot = bot>0? bot : Math.round((1-o0b[3])*dim.H);
     const effSH = dim.sh? Number(dim.sh) : Math.max(0, Math.round(dim.H-effTop-effBot));
     if(showBay){
-      // 横向分段标注：扇宽 / 固定玻璃宽（上方内圈，总宽标注内侧）
+      // 横向分格：连续分格线 + 分界刻度；只有存在固定格（两段）时才标，单段通宽不重复总宽
       if(dim.W && shapeOf(curWin).nSash===1){
         const fixedW=dim.W-effSW;
-        if(nearK(o0b[0])){ dimLabel+=hDim(0, effSW/dim.W, T-12, effSW); dimLabel+=hDim(effSW/dim.W, 1, T-12, fixedW); }
-        else { dimLabel+=hDim(0, fixedW/dim.W, T-12, fixedW); dimLabel+=hDim(fixedW/dim.W, 1, T-12, effSW); }
+        if(fixedW>0){
+          const pw=effSW/dim.W;
+          const segs = nearK(o0b[0]) ? [[0,pw,effSW],[pw,1,fixedW]] : [[0,1-pw,fixedW],[1-pw,1,effSW]];
+          dimLabel+=`<line x1="${XA}" y1="${T-bayOff}" x2="${XB}" y2="${T-bayOff}" stroke="#3a414c" stroke-width="0.9"/>`;
+          [0,pw,1].forEach(px=>{ dimLabel+=hTick(px,T-bayOff); });
+          segs.forEach(s=>{ dimLabel+=hLabel(s[0],s[1],s[2]); });
+        }
       }
-      // 纵向分段标注：上亮高 / 扇高 / 下亮高（左侧内圈，总高标注内侧）
-      if(dim.H){
+      // 纵向分格：连续分格线 + 分界刻度；无亮子的通高单段不重复总高
+      if(dim.H && (effTop>0 || effBot>0)){
         const yTop=effTop/dim.H, yBody=(effTop+effSH)/dim.H;
-        if(effTop>0) dimLabel+=vDim(0, yTop, L-8, effTop);
-        if(effSH>0) dimLabel+=vDim(yTop, yBody, L-8, effSH);
-        if(effBot>0) dimLabel+=vDim(yBody, 1, L-8, effBot);
+        const segs=[];
+        if(effTop>0) segs.push([0,yTop,effTop]);
+        if(effSH>0) segs.push([yTop,yBody,effSH]);
+        if(effBot>0) segs.push([yBody,1,effBot]);
+        dimLabel+=`<line x1="${L-bayOff}" y1="${YA}" x2="${L-bayOff}" y2="${YB}" stroke="#3a414c" stroke-width="0.9"/>`;
+        [0,...segs.map(s=>s[1]),1].forEach(py=>{ dimLabel+=vTick(py,L-bayOff); });
+        segs.forEach(s=>{ dimLabel+=vLabel(s[0],s[1],s[2]); });
       }
     }
-    svg.innerHTML = mirror? `<g transform="translate(${L+IW},0) scale(-1,1)">${g}</g>${dimLabel}` : g+dimLabel;
+    // 镜像要绕窗型自身中线翻：translate(2L+IW) 才能把 x∈[L,L+IW] 映回同一区间，
+    // 原来只 translate(L+IW) 会把整窗整体左移 IW，导致窗框与外侧标注错位
+    svg.innerHTML = mirror? `<g transform="translate(${2*L+IW},0) scale(-1,1)">${g}</g>${dimLabel}` : g+dimLabel;
+  }
+  // 整窗适配画布：按当前宽高算缩放并居中，预留标注边距；滚轮缩放/平移后可再自由调整
+  function fitWindowView(){
+    const Wmm=Number(dim.W)||520, Hmm=Number(dim.H)||380;
+    // 预留左侧/顶部标注带（总尺寸+分格两圈，屏幕约 80px），标注不被画布边缘裁掉
+    const k=Math.max(0.01,Math.min(4,(800-90)/Wmm,(520-95)/Hmm));
+    view.k=k; view.px=400/k-400+45/k; view.py=260/k-260+40/k; applyView();
+    drawCanvas(); // 重绘：标注字号按最终 k 反缩放，避免 baked 旧字号
   }
   drawCanvas();
 
@@ -2039,6 +2385,14 @@
       const openLabel={ 'left-casement':'左平','right-casement':'右平','left-tilt':'左内倒','right-tilt':'右内倒' }[o.type]||'';
       g+=`<text x="${x0+6}" y="${y0+14}" font-size="9" fill="#7a828d" vector-effect="non-scaling-stroke">${openLabel}</text>`;
     });
+    // 90° 转角组合窗：共享转角梃 + 拼角标识（识别到拼接处 90° 标识即两框 90° 组角拼接）
+    if (draft.combo) {
+      const ca=draft.combo.at||[0,0];
+      const cx=fx+fw*ca[0], cy=fy+fh*ca[1], R=20;
+      g+=`<rect x="${cx-3}" y="${cy-R}" width="6" height="${2*R}" fill="#2f6db5" opacity=".18" stroke="#2f6db5" stroke-width="1.2" vector-effect="non-scaling-stroke"/>`;
+      g+=`<path d="M ${cx-R} ${cy-R} L ${cx-R} ${cy} L ${cx} ${cy}" fill="none" stroke="#2f6db5" stroke-width="1.2" vector-effect="non-scaling-stroke"/>`;
+      g+=`<text x="${cx+8}" y="${cy-8}" font-size="10" fill="#2f6db5" vector-effect="non-scaling-stroke">${draft.combo.angle||90}° 转角拼角</text>`;
+    }
     // 辅助线：独立虚线作图参考，不走框/梃/扇，不进料单
     const GG=p=>[DRAFT.L+DRAFT.IW*p.x, DRAFT.T+DRAFT.IH*p.y];
     const drawAngleGuide=(o,a,b,color)=>{
@@ -2104,35 +2458,41 @@
       const mmW=draft.mm.W, mmH=draft.mm.H;
       const scD=mmScale();
       const totW=Math.round(f.w*scD.mpfX), totH=Math.round(f.h*scD.mpfY);
+      const DFZ_TOTAL=13/view.k, DFZ_BAY=11/view.k, dgap=1/view.k;
+      const dBayOff = showBay ? 20*dgap : 0;
+      const dTotalOff = showBay ? dBayOff + DFZ_TOTAL + 18*dgap : 20*dgap;
       if(showTotal){
-        g+=`<line x1="${drx}" y1="${dry-30}" x2="${drx+drw}" y2="${dry-30}" stroke="#3a414c" stroke-width="1"/>`;
-        g+=`<line x1="${drx}" y1="${dry-36}" x2="${drx}" y2="${dry-24}" stroke="#3a414c" stroke-width="0.8"/><line x1="${drx+drw}" y1="${dry-36}" x2="${drx+drw}" y2="${dry-24}" stroke="#3a414c" stroke-width="0.8"/>`;
-        g+=`<text x="${drx+drw/2}" y="${dry-34}" font-size="13" fill="#262b33" text-anchor="middle" data-edit="total" data-dim="W" style="cursor:pointer">${totW}</text>`;
-        g+=`<line x1="${drx-22}" y1="${dry}" x2="${drx-22}" y2="${dry+drh}" stroke="#3a414c" stroke-width="1"/>`;
-        g+=`<line x1="${drx-28}" y1="${dry}" x2="${drx-16}" y2="${dry}" stroke="#3a414c" stroke-width="0.8"/><line x1="${drx-28}" y1="${dry+drh}" x2="${drx-16}" y2="${dry+drh}" stroke="#3a414c" stroke-width="0.8"/>`;
-        g+=`<text x="${drx-28}" y="${dry+drh/2}" font-size="13" fill="#262b33" text-anchor="middle" transform="rotate(-90 ${drx-28} ${dry+drh/2})" data-edit="total" data-dim="H" style="cursor:pointer">${totH}</text>`;
+        const tty=dry-dTotalOff, ttx=drx-dTotalOff;
+        g+=`<line x1="${drx}" y1="${tty}" x2="${drx+drw}" y2="${tty}" stroke="#3a414c" stroke-width="1"/>`;
+        g+=`<line x1="${drx}" y1="${tty-8*dgap}" x2="${drx}" y2="${tty+8*dgap}" stroke="#3a414c" stroke-width="0.8"/><line x1="${drx+drw}" y1="${tty-8*dgap}" x2="${drx+drw}" y2="${tty+8*dgap}" stroke="#3a414c" stroke-width="0.8"/>`;
+        g+=`<text x="${drx+drw/2}" y="${tty-DFZ_TOTAL*0.45}" font-size="${DFZ_TOTAL}" fill="#262b33" text-anchor="middle" data-edit="total" data-dim="W" style="cursor:pointer">${totW}</text>`;
+        g+=`<line x1="${ttx}" y1="${dry}" x2="${ttx}" y2="${dry+drh}" stroke="#3a414c" stroke-width="1"/>`;
+        g+=`<line x1="${ttx-8*dgap}" y1="${dry}" x2="${ttx+8*dgap}" y2="${dry}" stroke="#3a414c" stroke-width="0.8"/><line x1="${ttx-8*dgap}" y1="${dry+drh}" x2="${ttx+8*dgap}" y2="${dry+drh}" stroke="#3a414c" stroke-width="0.8"/>`;
+        g+=`<text x="${ttx-12*dgap}" y="${dry+drh/2}" font-size="${DFZ_TOTAL}" fill="#262b33" text-anchor="middle" transform="rotate(-90 ${ttx-12*dgap} ${dry+drh/2})" data-edit="total" data-dim="H" style="cursor:pointer">${totH}</text>`;
       }
       if(showBay&&draft.v.length>0){
         const vxs=[0,...draft.v.map(p=>p.x),1].sort((a,b)=>a-b);
+        const by=nby-dBayOff;
+        g+=`<line x1="${nbx}" y1="${by}" x2="${nbx+nbw}" y2="${by}" stroke="#3a414c" stroke-width="0.8"/>`;
+        vxs.forEach(px=>{ g+=`<line x1="${nbx+nbw*px}" y1="${by-8*dgap}" x2="${nbx+nbw*px}" y2="${by+8*dgap}" stroke="#3a414c" stroke-width="0.8"/>`; });
         for(let i=0;i<vxs.length-1;i++){
           const x0=nbx+nbw*vxs[i], x1=nbx+nbw*vxs[i+1];
           const segW=Math.round(mmW*(vxs[i+1]-vxs[i]));
-          g+=`<line x1="${x0}" y1="${nby-9}" x2="${x1}" y2="${nby-9}" stroke="#3a414c" stroke-width="0.8"/>`;
-          g+=`<line x1="${x0}" y1="${nby-13}" x2="${x0}" y2="${nby-5}" stroke="#3a414c" stroke-width="0.8"/>`;
-          g+=`<text x="${(x0+x1)/2}" y="${nby-13}" font-size="11" fill="#262b33" text-anchor="middle" data-edit="v" data-seg="${i}" style="cursor:pointer">${segW}</text>`;
+          if(segW<=0) continue;
+          g+=`<text x="${(x0+x1)/2}" y="${by-DFZ_BAY*0.45}" font-size="${DFZ_BAY}" fill="#262b33" text-anchor="middle" data-edit="v" data-seg="${i}" style="cursor:pointer">${segW}</text>`;
         }
-        g+=`<line x1="${nbx+nbw}" y1="${nby-13}" x2="${nbx+nbw}" y2="${nby-5}" stroke="#3a414c" stroke-width="0.8"/>`;
       }
       if(showBay&&draft.h.length>0){
         const hys=[0,...draft.h.map(s=>s.y),1].sort((a,b)=>a-b);
+        const bx=nbx-dBayOff;
+        g+=`<line x1="${bx}" y1="${nby}" x2="${bx}" y2="${nby+nbh}" stroke="#3a414c" stroke-width="0.8"/>`;
+        hys.forEach(py=>{ g+=`<line x1="${bx-8*dgap}" y1="${nby+nbh*py}" x2="${bx+8*dgap}" y2="${nby+nbh*py}" stroke="#3a414c" stroke-width="0.8"/>`; });
         for(let i=0;i<hys.length-1;i++){
           const y0=nby+nbh*hys[i], y1=nby+nbh*hys[i+1];
           const segH=Math.round(mmH*(hys[i+1]-hys[i]));
-          g+=`<line x1="${nbx-9}" y1="${y0}" x2="${nbx-9}" y2="${y1}" stroke="#3a414c" stroke-width="0.8"/>`;
-          g+=`<line x1="${nbx-13}" y1="${y0}" x2="${nbx-5}" y2="${y0}" stroke="#3a414c" stroke-width="0.8"/>`;
-          g+=`<text x="${nbx-13}" y="${(y0+y1)/2+4}" font-size="11" fill="#262b33" text-anchor="middle" transform="rotate(-90 ${nbx-13} ${(y0+y1)/2})" data-edit="h" data-seg="${i}" style="cursor:pointer">${segH}</text>`;
+          if(segH<=0) continue;
+          g+=`<text x="${bx-12*dgap}" y="${(y0+y1)/2}" font-size="${DFZ_BAY}" fill="#262b33" text-anchor="middle" transform="rotate(-90 ${bx-12*dgap} ${(y0+y1)/2})" data-edit="h" data-seg="${i}" style="cursor:pointer">${segH}</text>`;
         }
-        g+=`<line x1="${nbx-13}" y1="${nby+nbh}" x2="${nbx-5}" y2="${nby+nbh}" stroke="#3a414c" stroke-width="0.8"/>`;
       }
     }
     // 捕捉标识点：吸附到特征点时显示高亮圆环 + 实心点；网格交点用浅色小点
@@ -2463,7 +2823,7 @@
     const f=draftFrameRect(), ratio=+(f.w/f.h).toFixed(3);
     const nextId=arr.length? Math.max(...arr.map(w=>w.id||0))+1 : 1;
     const framesOut=(draft.frames&&draft.frames.length)?draft.frames:(draft.frame?[draft.frame]:[]);
-    arr.push({id:nextId, ratio, v:draft.v.map(p=>p.x), h:draft.h.map(s=>[s.y,s.x0,s.x1]), open:draft.open.map(o=>[o.x0,o.x1,o.y0,o.y1,o.type]), frames:framesOut.map(x=>JSON.parse(JSON.stringify(x))), mirror:false});
+    arr.push({id:nextId, ratio, v:draft.v.map(p=>(Math.abs(p.y0||0)<1e-6 && Math.abs((p.y1==null?1:p.y1)-1)<1e-6)? p.x : {x:p.x,y0:p.y0,y1:p.y1}), h:draft.h.map(s=>[s.y,s.x0,s.x1]), open:draft.open.map(o=>[o.x0,o.x1,o.y0,o.y1,o.type]), frames:framesOut.map(x=>JSON.parse(JSON.stringify(x))), mirror:false});
     renderTabs(); renderModal();
     toast('已存入图库 · '+cat+' #'+nextId);
   }
@@ -2740,11 +3100,11 @@
     const w=800/view.k, h=520/view.k;
     const vx=-view.px+mx/r.width*w, vy=-view.py+my/r.height*h;
     const factor=Math.exp(-dt*0.0010);
-    const nk=Math.min(4,Math.max(0.3,view.k*factor));
+    const nk=Math.min(4,Math.max(0.01,view.k*factor));
     const nw=800/nk, nh=520/nk;
     view.px=mx/r.width*nw-vx; view.py=my/r.height*nh-vy; view.k=nk;
     applyView();
-    renderDraft(); // 缩放后按新比例重算自适应网格粒度
+    if(draft.mode){ renderDraft(); } else { drawCanvas(); } // 非 DIY 状态重画主窗型，避免误清画布
   },{passive:false});
   // 中点拖拽松开后的异形成形浮层
   function openBulgeMenu(){
@@ -2837,10 +3197,10 @@
     W(21, 1.25, [0.68], [[0.75,0,1]], [[0.68,1,0,0.75]], false),
     W(22, 1.25, [0.32], [[0.25,0,1]], [[0,0.32,0.25,1]], false),
     W(23, 1.25, [0.68], [[0.25,0,1]], [[0.68,1,0.25,1]], false),
-    W(24, 1.25, [0.32], [[0.74,0,1]], [[0,0.32,0,0.74]], false),
-    W(25, 1.25, [0.68], [[0.74,0,1]], [[0.68,1,0,0.74]], false),
-    W(26, 1.25, [0.32], [[0.26,0,1]], [[0,0.32,0.26,1]], false),
-    W(27, 1.25, [0.68], [[0.26,0,1]], [[0.68,1,0.26,1]], false),
+    W(24, 1.25, [{x:0.32,y0:0,y1:0.74}], [[0.74,0,1]], [[0,0.32,0,0.74]], false),
+    W(25, 1.25, [{x:0.68,y0:0,y1:0.74}], [[0.74,0,1]], [[0.68,1,0,0.74]], false),
+    W(26, 1.25, [{x:0.32,y0:0.26,y1:1}], [[0.26,0,1]], [[0,0.32,0.26,1]], false),
+    W(27, 1.25, [{x:0.68,y0:0.26,y1:1}], [[0.26,0,1]], [[0.68,1,0.26,1]], false),
     W(28, 0.87, [0.3], [[0.35,0,0.3],[0.35,0.3,1],[0.78,0,0.3],[0.78,0.3,1]], [[0,0.3,0.35,0.78]], false),
     W(29, 0.87, [0.7], [[0.35,0,0.7],[0.35,0.7,1],[0.78,0,0.7],[0.78,0.7,1]], [[0.7,1,0.35,0.78]], false),
     W(30, 0.87, [0.29], [[0.35,0,0.29],[0.78,0,0.29]], [[0,0.29,0.35,0.78]], false),
@@ -2891,7 +3251,7 @@
     const g = it.mirror ? `translate(${Wd},0) scale(-1,1)` : '';
     const pad=5, iw=Wd-10, ih=90;                 // 框内可用区（与外框、梃线同一坐标系）
     let inner = `<rect x="${pad}" y="${pad}" width="${iw}" height="${ih}" fill="#c9ced6" opacity=".55" stroke="#3a414c" stroke-width="3" vector-effect="non-scaling-stroke"/>`;
-    (it.v||[]).forEach(p=>{ const x=pad+iw*p; inner+=`<line x1="${x}" y1="${pad}" x2="${x}" y2="${pad+ih}" stroke="#3a414c" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`; });
+    vSegsOf(it.v).forEach(sg=>{ const x=pad+iw*sg.x; inner+=`<line x1="${x}" y1="${pad+ih*sg.y0}" x2="${x}" y2="${pad+ih*sg.y1}" stroke="#3a414c" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`; });
     (it.h||[]).forEach(s=>{ const y=pad+ih*s[0]; const xA=pad+iw*s[1], xB=pad+iw*s[2]; inner+=`<line x1="${xA}" y1="${y}" x2="${xB}" y2="${y}" stroke="#3a414c" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`; });
     (it.open||[]).forEach(c=>{
       const x0=pad+iw*c[0], x1=pad+iw*c[1], y0=pad+ih*c[2], y1=pad+ih*c[3];
@@ -2935,14 +3295,40 @@
     const wide=it.ratio>=1 || FORCE_WIDE.has(it.id);
     card.className='lib-card'+(wide?' wide':'')+(curSel===it.id?' active':'');
     card.innerHTML=thumbSVG(it)+`<div class="num">${it.id}</div>`;
+    const badge=document.createElement('span');
+    badge.className='del-badge'; badge.textContent='✕'; badge.title='删除该窗型';
+    badge.onclick=e=>{ e.stopPropagation(); onDelBadge(badge, it); };
+    card.appendChild(badge);
     card.onclick=()=>{ curSel=it.id; renderModal(); };
     return card;
+  }
+  // 删除角标：两下确认（第一下转红提示「删除?」，3 秒内再点才真删）
+  let delPend={id:null, timer:0};
+  function onDelBadge(badge, it){
+    if(delPend.id!==it.id || !badge.classList.contains('confirm')){
+      clearTimeout(delPend.timer);
+      delPend.id=it.id;
+      badge.classList.add('confirm'); badge.textContent='删除?';
+      delPend.timer=setTimeout(()=>{ badge.classList.remove('confirm'); badge.textContent='✕'; delPend.id=null; }, 3000);
+      return;
+    }
+    clearTimeout(delPend.timer); delPend.id=null;
+    deleteLibWin(curCat, it.id);
+  }
+  function deleteLibWin(cat, id){
+    const arr=libData[cat]||[];
+    const i=arr.findIndex(x=>x.id===id);
+    if(i<0) return;
+    arr.splice(i,1);
+    if(curSel===id) curSel=null;
+    renderTabs(); renderModal();          // 余下窗型自动前移补位
+    toast(`已删除图库窗型：${cat} #${id}`);
   }
   function renderModal(){
     const arr=libData[curCat]||[];
     libModalTitle.textContent='窗型图库 · '+curCat;
     if(!arr.length){ libModalBody.innerHTML='<div class="lib-empty">该分类窗型待录入</div>'; return; }
-    libModalBody.innerHTML='';
+    libModalBody.innerHTML='<div class="lib-del-hint">点窗型右上角 ✕ 可删除该窗型（再点一次确认，其余窗型自动补位）</div>';
     GROUPS.forEach(g=>{
       const list=arr.filter(g.test);
       if(!list.length) return;
@@ -3019,9 +3405,7 @@
     closeLib();
     drawCanvas();
     // 按实际毫米尺寸 1:1 成图后，整窗适配到画布（几何仍为 mm，可再缩放/平移）
-    const Wmm=Number(dim.W)||520, Hmm=Number(dim.H)||380;
-    const k=Math.max(0.3,Math.min(4,(800*0.82)/Wmm,(520*0.82)/Hmm));
-    view.k=k; view.px=400/k-400; view.py=260/k-260; applyView();
+    fitWindowView();
     renderBill();
     toast('导入窗型：'+curCat+' #'+it.id);
   };
@@ -3034,24 +3418,131 @@
     projects.forEach((p,i)=>{ const o=document.createElement('option'); o.value=i; o.textContent=p.name; sel.appendChild(o); });
     sel.value=String(curProject);
   }
+  let curListItem=-1;   // 当前清单窗型下标（供左右箭头循环）
+  let dimEditIdx=-1;   // 回填中的清单下标（>=0 时保存=覆盖该行，不新增）
+  // 老条目缺拓扑快照时，按 winId 回图库查找
+  function findLibWin(id){
+    if(!id) return null;
+    for(const cat of Object.keys(libData)){
+      const it=(libData[cat]||[]).find(x=>x.id===id);
+      if(it) return it;
+    }
+    return null;
+  }
+  // 历史数据自愈：早期保存的窗型可能出现 扇宽>窗宽（例：1800 改 800 后旧值残留），
+  // 打开清单/出图时按窗宽封顶并就地重算明细与玻璃，避免料单出现比整窗还长的扇料
+  function healItem(it){
+    if(!it) return false;
+    const W=Number(it.W)||0, sw=Number(it.sw)||0;
+    if(!W || !(sw>W)) return false;
+    const win=it.win||findLibWin(it.winId)||null;
+    if(!win) return false;
+    it.sw=W;
+    const d={ code:it.code, qty:it.qty||1, W:it.W, H:it.H, sw:W, sh:it.sh, top:it.top||0, bot:it.bot||0 };
+    try{
+      const bill=computeBill(parseLayout(win,d), it.qty||1);
+      it.detail=bill.detail.map(x=>({...x}));
+      it.glass=bill.glass.map(g=>({...g}));
+    }catch(e){}
+    return true;
+  }
+  function healProject(){
+    const items=(projects[curProject]&&projects[curProject].items)||[];
+    let n=0; items.forEach(it=>{ if(healItem(it)) n++; });
+    // 历史脏数据自愈：编号去重（两条 C1 → C1 / C1-2）、窗型名去掉内部 id（#P1798… → 类别名）、纯数字编号补 C
+    items.forEach(it=>{
+      const c=normCode(it.code);
+      if(!c && it.code!==('C'+(items.indexOf(it)+1))){ it.code='C'+(items.indexOf(it)+1); n++; }
+      else if(c && it.code!==c){ it.code=c; n++; }
+      if(it.winName && /^#(P|\d{5,})/.test(it.winName)){
+        const w=it.win||findLibWin(it.winId)||null;
+        let nm='窗型';
+        try{ nm=winTypeName(w||{id:it.winId}); }catch(e){}
+        if(/^\d+$/.test(String(it.winId||''))) nm='#'+it.winId+' 内开窗';
+        it.winName=nm; n++;
+      }
+    });
+    return n;
+  }
   function renderProjectList(){
+    healProject();
     const tb=document.getElementById('projectList'); tb.innerHTML='';
     const items=projects[curProject].items;
-    if(!items.length){ tb.innerHTML='<tr><td colspan="5" style="color:var(--muted)">暂无窗型</td></tr>'; return; }
+    if(!items.length){ curListItem=-1; tb.innerHTML='<tr><td colspan="5" style="color:var(--muted)">暂无窗型</td></tr>'; return; }
+    if(curListItem>=items.length) curListItem=items.length-1;
     items.forEach((it,idx)=>{
-      tb.innerHTML += `<tr><td class="l">${it.code}</td><td>${it.winName}</td><td>${it.W}×${it.H}</td><td>${it.qty}</td><td><button class="mini-btn row-del" data-idx="${idx}" type="button" title="删除该窗型" aria-label="删除">✕</button></td></tr>`;
+      const act=idx===curListItem?' row-active':'';
+      tb.innerHTML += `<tr class="pl-row${act}" data-idx="${idx}"><td class="l">${it.code}</td><td>${it.winName}</td><td>${it.W}×${it.H}</td><td>${it.qty}</td><td><button class="mini-btn row-del" data-idx="${idx}" type="button" title="删除该窗型" aria-label="删除">✕</button></td></tr>`;
     });
+    updateNavArrows();
+  }
+  // 双击（或箭头切换）回填某条清单窗型的全部数据与画布
+  function loadItem(idx){
+    const items=projects[curProject].items;
+    if(!items.length){ toast('本项目暂无窗型'); return; }
+    idx=((idx%items.length)+items.length)%items.length;
+    const it=items[idx]; curListItem=idx; dimEditIdx=idx; setSaveBtnMode(idx);
+    const win=it.win || findLibWin(it.winId) || null;
+    curWin=win;
+    dim.code=it.code||'';
+    dim.qty=Number(it.qty)||1;
+    dim.W=Number(it.W)||520;
+    dim.H=Number(it.H)||380;
+    dim.sw=(it.sw==null||it.sw==='')?'':Math.min(Number(it.sw),Number(it.W)||Number(it.sw));
+    dim.sh=(it.sh==null||it.sh==='')?'':Number(it.sh);
+    dim.top=Number(it.top)||0;
+    dim.bot=Number(it.bot)||0;
+    const set=(id,v)=>{ const el=document.getElementById(id); if(el) el.value=(v==null?'':v); };
+    set('inpCode',dim.code); set('inpQty',dim.qty); set('inpW',dim.W); set('inpH',dim.H);
+    set('inpSW',dim.sw); set('inpH2',dim.sh); set('inpTop',dim.top||''); set('inpBot',dim.bot||'');
+    syncFieldState();
+    // 按实际毫米尺寸适配画布
+    fitWindowView();
+    drawCanvas(); renderBill();
+    renderProjectList();
+    toast(`回填「${it.code}」${it.W}×${it.H}`);
+  }
+  function updateNavArrows(){
+    const n=projects[curProject].items.length;
+    const prev=document.getElementById('navPrev'), next=document.getElementById('navNext');
+    if(prev) prev.disabled=!n;
+    if(next) next.disabled=!n;
   }
   document.getElementById('projectList').addEventListener('click',e=>{
-    const b=e.target.closest('.row-del'); if(!b) return;
-    const idx=Number(b.dataset.idx);
-    const items=projects[curProject].items;
-    const removed=items.splice(idx,1)[0];
-    renderProjectList();
-    if(document.getElementById('reportMask').classList.contains('show')) renderReport(repIdx);
-    toast(`已删除「${removed?removed.code:''}」，不再参与本项目汇总`);
+    const b=e.target.closest('.row-del');
+    if(b){
+      const idx=Number(b.dataset.idx);
+      const items=projects[curProject].items;
+      const removed=items.splice(idx,1)[0];
+      if(curListItem>=idx) curListItem=curListItem-1;
+      if(dimEditIdx===idx) dimEditIdx=-1; else if(dimEditIdx>idx) dimEditIdx--;
+      setSaveBtnMode(dimEditIdx);
+      renderProjectList();
+      if(document.getElementById('reportMask').classList.contains('show')) renderReport(repIdx);
+      toast(`已删除「${removed?removed.code:''}」，不再参与本项目汇总`);
+      return;
+    }
+    const row=e.target.closest('.pl-row');
+    if(row){
+      const idx=Number(row.dataset.idx);
+      // 行在单击后会被重绘，浏览器原生 dblclick 常打不到同一个节点，这里自己判定双击：
+      // 同一行 420ms 内点第二次 = 双击回填（画布+数据），并进入「保存修改（覆盖）」状态
+      const now=Date.now();
+      if(lastPlClick && lastPlClick.idx===idx && now-lastPlClick.t<420){
+        lastPlClick=null; loadItem(idx); return;
+      }
+      lastPlClick={idx,t:now};
+      curListItem=idx; renderProjectList();
+    }
   });
-  document.getElementById('selProject').onchange=e=>{ curProject=Number(e.target.value); renderProjectList(); };
+  document.getElementById('projectList').addEventListener('dblclick',e=>{
+    const row=e.target.closest('.pl-row');
+    if(!row) return;
+    loadItem(Number(row.dataset.idx));
+  });
+  document.getElementById('navPrev').onclick=()=>{ const n=projects[curProject].items.length; if(!n) return; loadItem((curListItem<0?0:curListItem)-1); };
+  document.getElementById('navNext').onclick=()=>{ const n=projects[curProject].items.length; if(!n) return; loadItem((curListItem<0?0:curListItem)+1); };
+  document.getElementById('selProject').onchange=e=>{ curProject=Number(e.target.value); curListItem=-1; dimEditIdx=-1; setSaveBtnMode(-1); renderProjectList(); };
 
   // ===== 项目型材汇总 / 优化单 / 玻璃清单 弹窗 =====
   let repIdx=0;
@@ -3129,8 +3620,228 @@
     downloadCSV('型材优化单.csv',['类别','型号','序号','下料组合(mm)','余料mm'], rows);
   };
   document.getElementById('repExpGlass').onclick=()=>{ const agg=aggregateProject(repIdx); downloadCSV('玻璃清单.csv',['窗编号','玻璃编号','类型','规格','宽mm','高mm','面积㎡','数量'], agg.glass.map(g=>[g.winCode,g.id,g.type,g.spec,g.w,g.h,g.area,g.qty])); };
+
+  // ===== 窗型图纸输出：A4 网格排版，输出本项目全部窗型 =====
+  let outRows=4, outCols=2;
+  let outMode='prod';   // prod=生产图纸（带型材下料） / cust=客户图纸（只出窗型，窗型放大）
+  // 两种图纸各自记住默认排布：车间 4 行×2 列、客户 2 行×2 列；切换类型即自动套用，之后仍可手选其它排布
+  const OUT_DEF={ prod:{rows:4,cols:2}, cust:{rows:2,cols:2} };
+  function openOutput(){
+    if(document.body.classList.contains('diy-mode')) exitDiyMode();
+    renderOutput();
+    document.getElementById('outMask').classList.add('show');
+  }
+  function outWinOf(it){ return it.win || findLibWin(it.winId) || null; }
+  function cellHTML(it){
+    const win=outWinOf(it);
+    // 图注编号可能是手填的文字（如「客厅大窗」），太长就自动缩小字号，不撑破图注行
+    const _cd=String(it.code||'');
+    const capFs=_cd.length>12?8.5:(_cd.length>8?10:null);
+    const Wmm=Number(it.W)||1, Hmm=Number(it.H)||1;
+    // 固定画布 372×252 单位：窗型按真比例缩放到绘图区里，标注字号用固定单位画在外圈，
+    // 这样窗型再细长（600×1500 / 1800×1500）标注字号都一致，不会跟着窗型一起被缩小
+    const cust=(outMode==='cust');
+    // 客户图纸：不留右侧明细列，四边留白收紧，窗型按更大的可用区域出图，看着更显眼
+    const AW=cust?340:372, AH=252, padT=cust?38:42, padB=cust?46:50, padL=cust?58:50, padR=cust?88:104;
+    const availW=AW-padL-padR, availH=AH-padT-padB;
+    const k=Math.min(availW/Wmm, availH/Hmm);
+    const dw=Wmm*k, dh=Hmm*k;
+    const ox=padL+(availW-dw)/2, oy=padT+(availH-dh)/2;
+    const Xmm=v=>ox+v*k, Ymm=v=>oy+v*k;
+    const ink='#1f2733', dimC='#2f6db5';
+    let g=`<rect x="${ox}" y="${oy}" width="${dw}" height="${dh}" fill="#eef2f6" stroke="${ink}" stroke-width="1.6"/>`;
+    // 扇高录入小于整高（窗型本身无分界梃）：余量当“下亮”，在扇底补一根通宽横梃，竖梃止于该横梃
+    const _top=Number(it.top)||0, _sh=Number(it.sh)||0, _bot=Number(it.bot)||0;
+    const _extra=(_sh>0 && _sh<Hmm && (_top+_sh+_bot)<Hmm && !(win&&(win.h||[]).length))? Math.round(Hmm-(_top+_sh+_bot)) : 0;
+    const _yCut=_extra>0? Ymm(_top+_sh) : (oy+dh);
+    if(win){
+      vSegsOf(win.v).forEach(sg=>{
+        const x=Xmm(sg.x*Wmm);
+        // 竖梃止于横梃：端点映射同画布（录入扇高时 mid 端对齐扇底）
+        const myY=y=>{
+          if(!(_sh>0||_top>0||_bot>0)) return y;
+          if(y<=0.002) return _top>0? _top/Hmm : 0;
+          if(y>=0.998) return 1;
+          if(y<=0.5) return (_top>0? _top/Hmm : y);
+          const bY=(_top+_sh)/Hmm;
+          return bY<0.998? bY : y;
+        };
+        const ya=oy+dh*myY(sg.y0), yb=oy+dh*Math.min(myY(sg.y1), _extra>0? (_top+_sh)/Hmm : 1);
+        g+=`<line x1="${x}" y1="${ya}" x2="${x}" y2="${yb}" stroke="${ink}" stroke-width="1.15"/>`;
+      });
+      (win.h||[]).forEach(seg=>{
+        const y=Ymm(seg[0]*Hmm), xa=Xmm(seg[1]*Wmm), xb=Xmm(seg[2]*Wmm);
+        g+=`<line x1="${xa}" y1="${y}" x2="${xb}" y2="${y}" stroke="${ink}" stroke-width="1.15"/>`;
+      });
+      (win.open||[]).forEach(c=>{
+        const x0=Xmm(c[0]*Wmm), x1=Xmm(c[1]*Wmm), y0=Ymm(c[2]*Hmm), y1=Ymm(c[3]*Hmm);
+        g+=`<rect x="${Math.min(x0,x1)}" y="${Math.min(y0,y1)}" width="${Math.abs(x1-x0)}" height="${Math.abs(y1-y0)}" fill="none" stroke="${ink}" stroke-width=".95" stroke-dasharray="3.4 2.2"/>`;
+        const toL=(c[0]+c[1])/2<=0.5;
+        const hx=toL?x0:x1, px=toL?x1:x0;
+        // 开启扇符号跟窗型走：平开内倒 = 平开三角 + 内倒 V 折线两条都给；全部用虚线（与画布一致）
+        const typ=String(c[4]||'');
+        let isTilt=/tilt/.test(typ);
+        if(!typ){
+          // 图库窗型没存开启类型：内开窗自然按平开内倒出图，其它类别按平开
+          let cat='内开窗';
+          try{ cat=winTypeCategory(it.winId||(win&&win.id)); }catch(e){}
+          isTilt=(cat==='内开窗');
+        if(win && _extra>0){
+      g+=`<line x1="${ox}" y1="${_yCut}" x2="${ox+dw}" y2="${_yCut}" stroke="${ink}" stroke-width="1.15"/>`;
+    }
+    }
+        const dash='stroke-dasharray="3 2"';
+        g+=`<polyline points="${px},${y0+1} ${hx},${(y0+y1)/2} ${px},${y1-1}" fill="none" stroke="${ink}" stroke-width=".9" ${dash}/>`;
+        if(isTilt){
+          // 内倒折线：两端必须落在扇的左上角 / 右上角（与画布同口径），中点落在扇底边，成「V」
+          g+=`<polyline points="${x0},${y0} ${(x0+x1)/2},${y1} ${x1},${y0}" fill="none" stroke="${ink}" stroke-width=".9" ${dash}/>`;
+        }
+        // 已用折线表达开启方式，图纸上不再重复写「左开/左开内倒扇」文字
+      });
+    }
+    // —— 尺寸标注（全部画在固定单位的画布坐标里，字号不随窗型缩放）
+    const seg=(x1,y1,x2,y2)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${dimC}" stroke-width=".8"/>`;
+    const txt=(x,y,t,rot,fs)=>rot
+      ? `<text x="${x}" y="${y}" font-size="${fs||19}" fill="${dimC}" text-anchor="middle" transform="rotate(-90 ${x} ${y})">${t}</text>`
+      : `<text x="${x}" y="${y}" font-size="${fs||19}" fill="${dimC}" text-anchor="middle">${t}</text>`;
+    // 上：总宽
+    const yT=oy-15;
+    g+=seg(ox,yT,ox+dw,yT)+seg(ox,yT-6,ox,yT+6)+seg(ox+dw,yT-6,ox+dw,yT+6)+txt(ox+dw/2,yT-7,Wmm);
+    // 左：总高
+    const xL=ox-15;
+    g+=seg(xL,oy,xL,oy+dh)+seg(xL-6,oy,xL+6,oy)+seg(xL-6,oy+dh,xL+6,oy+dh)+txt(xL-20,oy+dh/2,Hmm,1);
+    // 下：扇宽（满宽只标总量，有固定格就分「扇宽 / 固定」两段）
+    const sw=Math.min(Number(it.sw)||0, Wmm);   // 历史数据可能大于窗宽，出图按窗宽封顶
+    const mB=oy+dh+16;
+    if(sw>0&&sw<Wmm){
+      const xs=Xmm(sw), ex=Xmm(Wmm);
+      // 段太窄时两段文字交错两行，避免「扇宽 209 / 固定 450」挤在一起看不清
+      const narrow=Math.min(xs-ox, ex-xs)<62;
+      g+=seg(ox,mB,xs,mB)+seg(ox,mB-6,ox,mB+6)+seg(xs,mB-6,xs,mB+6)+txt(ox+Math.max(11,(xs-ox)/2),narrow?mB+30:mB+18,'扇宽 '+sw,false,15);
+      g+=seg(xs,mB,ex,mB)+seg(ex,mB-6,ex,mB+6)+txt(xs+Math.max(11,(ex-xs)/2),mB+18,'固定 '+Math.round(Wmm-sw),false,15);
+    } else if(sw>0){
+      g+=seg(ox,mB,ox+dw,mB)+seg(ox,mB-6,ox,mB+6)+seg(ox+dw,mB-6,ox+dw,mB+6)+txt(ox+dw/2,mB+18,'扇宽 '+sw,false,15);
+    }
+    // 右：上亮 / 扇高 / 下亮（自上而下分段），固定字号
+    const top=Number(it.top)||0, sh=Number(it.sh)||0, bot=Number(it.bot)||0;
+    const xR=ox+dw+14;
+    const bands=[];
+    if(top>0) bands.push([0,top,'上亮 '+top]);
+    if(sh>0) bands.push([top,top+sh,'扇高 '+sh]);
+    if(bot>0) bands.push([Hmm-bot,Hmm,'下亮 '+bot]);
+    else if(_extra>0) bands.push([Hmm-_extra,Hmm,'下亮 '+_extra]);
+    if(!bands.length) bands.push([0,Hmm,'高 '+Hmm]);
+    bands.forEach(([a,b,label])=>{
+      const ya=Ymm(a), yb=Ymm(b);
+      g+=seg(xR,ya,xR,yb)+seg(xR-6,ya,xR+6,ya)+seg(xR-6,yb,xR+6,yb);
+      g+=`<text x="${xR+7}" y="${(ya+yb)/2+4.5}" font-size="${cust?14:15}" fill="${dimC}" text-anchor="start">${label}</text>`;
+    });
+    // 右下角：型材下料明细（缩略图右侧）
+    const rows=(it.detail||[]).map(d=>`<div class="out-drow"><span>${d.name}${d.orient?('·'+d.orient):''}</span><span>${Math.round(d.len)}×${d.qty}</span></div>`).join('');
+    if(cust){
+      return `<div class="out-cell solo">
+        <div class="out-draw">
+          <svg class="out-svg" viewBox="0 0 ${AW} ${AH}" preserveAspectRatio="xMidYMid meet">${g}</svg>
+          <div class="out-cap"><b${capFs?` style="font-size:${capFs}px"`:''}>${it.code}</b>　${it.qty} 樘</div>
+        </div>
+      </div>`;
+    }
+    return `<div class="out-cell">
+      <div class="out-draw">
+        <svg class="out-svg" viewBox="0 0 ${AW} ${AH}" preserveAspectRatio="xMidYMid meet">${g}</svg>
+        <div class="out-cap"><b${capFs?` style="font-size:${capFs}px"`:''}>${it.code}</b>　${it.qty} 樘</div>
+      </div>
+      <div class="out-detail">
+        <div class="out-dhead">型材下料（mm / 根）</div>
+        ${rows||'<div class="out-drow"><span>—</span><span></span></div>'}
+      </div>
+    </div>`;
+  }
+  function escHtml(s){ return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+  function outTitle(){
+    const items=projects[curProject].items;
+    const proj=projects[curProject].name||'未命名项目';
+    const series=(profiles[0]&&profiles[0].name)||'—';
+    const glass=(document.getElementById('inpGlass')||{}).value||'—';
+    const hwB=(document.getElementById('selHwBrand')||{}).value||'';
+    const hwT=(document.getElementById('selHwType')||{}).value||'';
+    const hw=[hwB,hwT].filter(Boolean).join(' / ')||'—';
+    const totalQty=items.reduce((s,it)=>s+(Number(it.qty)||1),0);
+    const area=items.reduce((s,it)=>s+Number(it.W)*Number(it.H)*(Number(it.qty)||1)/1e6,0);
+    const today=new Date();
+    const date=today.getFullYear()+'-'+String(today.getMonth()+1).padStart(2,'0')+'-'+String(today.getDate()).padStart(2,'0');
+    return `<div class="a4-title">
+      <div class="a4-title-main"><span>项目：${escHtml(proj)}</span><span class="t-date">日期：${date}</span></div>
+      <table class="a4-title-table">
+        <tr><td class="t-label">型材系列</td><td class="t-val">${escHtml(series)}</td>
+            <td class="t-label">玻璃规格</td><td class="t-val">${escHtml(glass)}</td></tr>
+        <tr><td class="t-label">五金</td><td class="t-val">${escHtml(hw)}</td>
+            <td class="t-label">总樘数</td><td class="t-val">${totalQty} 樘</td></tr>
+        <tr><td class="t-label">窗面积合计</td><td class="t-val">${area.toFixed(1)} ㎡</td>
+            <td class="t-label">窗型种类</td><td class="t-val">${items.length} 种</td></tr>
+      </table>
+    </div>`;
+  }
+  function renderOutput(){
+    healProject();
+    const items=projects[curProject].items;
+    document.getElementById('outMeta').textContent=`共 ${items.length} 种窗型`;
+    const sheet=document.getElementById('outSheet');
+    if(!items.length){ sheet.innerHTML='<div class="lib-empty">本项目暂无窗型，请先保存窗型</div>'; return; }
+    const title=outTitle();
+    const per=outRows*outCols;
+    // 行高按可用页高均分，但不放大到夸张：窗型少时单元格不撑满整页（6.2.113）
+    // 行高＝把 A4 可用区域（页高273−标题区50−行间距）按行数均分，让格子铺满整页、下方不留大片空白
+    const cellRowMm=Math.floor((273-50-6*(outRows-1))/outRows);
+    const pages=[];
+    for(let i=0;i<items.length;i+=per) pages.push(items.slice(i,i+per));
+    sheet.innerHTML=pages.map((pg,pi)=>{
+      // 行数严格跟随所选排布（生产/客户一致）：4行2列就排4行，不再按窗数压行，
+      // 行高把可用高度均分，格子铺满整页
+      const rowsUsed=outRows;
+      const rowMm=Math.floor((273-50-6*(rowsUsed-1))/rowsUsed);
+      return `
+      <div class="a4-page">
+        ${title}
+        <div class="a4-grid" style="grid-template-columns:repeat(${outCols},1fr);grid-template-rows:repeat(${rowsUsed},minmax(0,${rowMm}mm))">
+          ${pg.map(cellHTML).join('')}
+        </div>
+        <div class="a4-pagenum">第 ${pi+1} 页 / 共 ${pages.length} 页</div>
+      </div>`;}).join('');
+    document.querySelectorAll('.out-layout').forEach(b=>{
+      const on=Number(b.dataset.rows)===outRows&&Number(b.dataset.cols)===outCols;
+      b.classList.toggle('active',on);
+    });
+    document.querySelectorAll('.out-mode').forEach(b=>{
+      b.classList.toggle('active',b.dataset.mode===outMode);
+    });
+  }
+  document.querySelectorAll('.out-layout').forEach(b=>{
+    b.onclick=()=>{ outRows=Number(b.dataset.rows); outCols=Number(b.dataset.cols); renderOutput(); };
+  });
+  document.querySelectorAll('.out-mode').forEach(b=>{
+    b.onclick=()=>{
+      outMode=b.dataset.mode;
+      const d=OUT_DEF[outMode]||OUT_DEF.prod;
+      outRows=d.rows; outCols=d.cols;
+      renderOutput();
+    };
+  });
+  document.getElementById('outClose').onclick=()=>document.getElementById('outMask').classList.remove('show');
+  document.getElementById('outMask').addEventListener('click',e=>{ if(e.target.id==='outMask') e.target.classList.remove('show'); });
+  document.getElementById('outPrint').onclick=()=>{
+    // 打印期间给 body 挂类：只保留图纸页，弹窗标题、排布行、应用本体都不出
+    document.body.classList.add('printing-out');
+    const done=()=>{ document.body.classList.remove('printing-out'); window.removeEventListener('afterprint',done); };
+    window.addEventListener('afterprint',done);
+    setTimeout(()=>{ try{ window.print(); }catch(e){} }, 60);
+    setTimeout(done, 120000);   // 兜底：浏览器不触发 afterprint 时也能恢复
+  };
+
   document.getElementById('btnNewProject').onclick=openNewProject;
   renderProjectSelect(); renderProjectList();
+  // 首屏就把编号框预填成下一个自动号（C1），用户可随时改成文字编号
+  try{ const _el=document.getElementById('inpCode'); if(_el && !_el.value){ _el.value=nextCode(); dim.code=_el.value; } }catch(e){}
 
   // 尺寸录入：读取各输入框 → dim；保存后归集到当前项目，重绘画布 + 重算料单
   function readDimInputs(){
@@ -3140,6 +3851,7 @@
     dim.W=Number(v('inpW'))||dim.W;
     dim.H=Number(v('inpH'))||dim.H;
     dim.sw=Number(v('inpSW'))||'';
+    clampSashW();
     calcBays();   // 扇高 / 上亮 / 下亮 反算
   }
   // 亮高反算：单亮时 亮高=总高−扇高；双亮时 已知亮+扇高，剩余亮高=总高−扇高−已知亮
@@ -3166,70 +3878,170 @@
         else if(bot && !top) top=Math.max(0, H-sh-bot);
       }
     }
-    // 钳制：扇高超窗高
-    if(sh>H){ bayWarning='扇高不能大于窗高，已按窗高钳制'; sh=H; }
-    // 钳制：扇高 + 亮高合计超总高，优先压下亮、再压上亮
-    if(sh+top+bot>H){
-      let over=sh+top+bot-H;
- bayWarning = bayWarning||'扇高与亮高之和超出窗高，已自动压缩';
-      if(bot>0){ const d=Math.min(bot,over); bot-=d; over-=d; }
-      if(over>0 && top>0){ const d=Math.min(top,over); top-=d; over-=d; }
+    // 不做任何钳制/压缩：分格尺寸一律按录入值保留，算料也按录入值算，避免下料尺寸被改小
+    if(sh>H) bayWarning='扇高 '+sh+' 大于窗高 '+H+'，请核对（数值按你输入保留，未做压缩）';
+    else if(sh>0 && sh+top+bot>H){
+      bayWarning='扇高 '+sh+' + 上亮 '+top+' + 下亮 '+bot+' = '+(sh+top+bot)+' 超过窗高 '+H+'，请核对（数值按你输入保留，未做压缩）';
     }
     dim.sh=sh||''; dim.top=top; dim.bot=bot;
     document.getElementById('inpH2').value=sh||'';
     document.getElementById('inpTop').value=top||'';
     document.getElementById('inpBot').value=bot||'';
   }
+  // 窗编号口径：字母前缀 + 数字，个位不补零（C01 → C1，C10 仍是 C10）
+  // 编号写什么就是什么：不补前缀、不归一小数、不自动加后缀（12 就是 12，不会变成 C12 / C12-2）
+  function normCode(c){
+    let t=String(c==null?'':c).replace(/[\r\n\t]/g,' ').trim().replace(/\s{2,}/g,' ');
+    if(t.length>20) t=t.slice(0,20);
+    return t;
+  }
+  // 清单里显示的窗型名：图库窗型用「#47 内开窗」，自定义/持久化窗型只显示类别，不把内部 id 写进清单
+  function winTypeName(win){
+    if(!win) return '样例窗';
+    if(win.__typeName) return win.__typeName;
+    if(win.libLabel && !/^#(P\d|\d{5,})/.test(win.libLabel)) return win.libLabel;
+    const num=/^\d+$/.test(String(win.id||''));
+    if(num) return '#'+win.id+' 内开窗';
+    try{ const cat=winTypeCategory(win.id); if(cat) return cat+'窗'; }catch(e){}
+    // 草图识别落型的临时 id（P…）：只标「识别窗型」，不外露内部串
+    return /^P/.test(String(win.id||'')) ? '识别窗型' : '窗型';
+  }
+  // 自动编号：接着清单里最大的 C序号 往下排（C1/C2/C7 → C8），已占号自动跳过；纯文字编号不参与序号推算
+  function nextCode(){
+    const items=(projects[curProject]&&projects[curProject].items)||[];
+    const used={}; let max=0;
+    items.forEach(it=>{
+      const c=normCode(it.code); used[c]=1;
+      const m=/^([A-Za-z]{1,4})(\d+)$/.exec(c);
+      if(m && m[1].toUpperCase()==='C') max=Math.max(max,Number(m[2]));
+    });
+    let n=max+1;
+    while(used['C'+n]) n++;
+    return 'C'+n;
+  }
+  // 清单编号唯一：与已有行撞号时自动顺延 C1 → C1-2 → C1-3，避免出现两条 C1
+  function uniqueCode(code){
+    const used=projects[curProject].items.map(i=>String(i.code||''));
+    if(!code) code='C'+(projects[curProject].items.length+1);
+    if(used.indexOf(code)<0) return code;
+    let n=2; while(used.indexOf(code+'-'+n)>=0) n++;
+    return code+'-'+n;
+  }
   function saveDim(){
+    // 从清单回填（左右箭头 / 双击）后点保存 = 改这一行，不是再添一条
+    if(dimEditIdx>=0 && projects[curProject].items[dimEditIdx]){ saveDimEdit(dimEditIdx); return; }
     readDimInputs();
-    if(bayWarning) toast(bayWarning);
+    if(bayWarning) toast(bayWarning+'；下料按你录入的尺寸计算');
     const items=projects[curProject].items;
-    const code=dim.code||('C'+(items.length+1));
-    const winName=curWin?('#'+curWin.id+' 内开窗'):'样例窗';
+    // 每次在录入区点保存 = 新增一条记录（同窗型也新增，尺寸不同更新增）；只有双击回填后的保存才覆盖原行
+    const rawCode=normCode(dim.code)||('C'+(items.length+1));
+    const code=rawCode;
+    if(items.some(i=>String(i.code||'')===code)) toast('提示：编号「'+code+'」已有一行，按你填的原样记录了');
+    // 草图录入落型：清单窗型名直接用识别里「图库匹配」的编号（如 #47 内开窗），不把内部临时 id 写进清单
+    const winName=curWin? winTypeName(curWin) : '样例窗';
     const bill=computeBill(currentLayout(), dim.qty||1);
+    const winSnap=curWin? {
+      id:curWin.id, ratio:curWin.ratio, mirror:!!curWin.mirror,
+      v:JSON.parse(JSON.stringify(curWin.v||[])),
+      h:(curWin.h||[]).map(s=>s.slice()),
+      open:(curWin.open||[]).map(c=>c.slice())
+    } : null;
     items.push({ code, winName, W:dim.W, H:dim.H, qty:dim.qty, winId:curWin?curWin.id:'',
+      sw:dim.sw, sh:dim.sh, top:dim.top, bot:dim.bot, win:winSnap,
       detail:bill.detail.map(d=>({...d})), glass:bill.glass.map(g=>({...g})) });
     renderProjectList();
     drawCanvas(); renderBill();
+    dimEditIdx=-1; setSaveBtnMode(-1);
     toast('已保存到「'+projects[curProject].name+'」，可录入下一樘');
     resetInputs();
   }
+  // 回填状态下改完尺寸点保存：覆盖原清单行（改尺寸不新增同窗型的另一条）
+  function saveDimEdit(idx){
+    readDimInputs();
+    if(bayWarning) toast(bayWarning);
+    const items=projects[curProject].items, it=items[idx];
+    if(!it) return false;
+    // 覆盖保存：编号也按录入框里的新值改（C1 → C10 生效），撞别的行就顺延，绝不新增行、绝不累加樘数
+    const wantCode=normCode(dim.code)||it.code;
+    const code=wantCode;
+    let renamed='';
+    if(items.some((x,i)=> i!==idx && String(x.code||'')===code)) renamed='（编号与其它行重复，按你填的原样保存）';
+    const bill=computeBill(currentLayout(), dim.qty||1);
+    const winSnap=curWin? {
+      id:curWin.id, ratio:curWin.ratio, mirror:!!curWin.mirror,
+      v:JSON.parse(JSON.stringify(curWin.v||[])),
+      h:(curWin.h||[]).map(s=>s.slice()),
+      open:(curWin.open||[]).map(c=>c.slice())
+    } : it.win;
+    items[idx]={ code, winName:(curWin&&winTypeName(curWin))||it.winName,
+      W:dim.W, H:dim.H, qty:dim.qty||1, winId:curWin?curWin.id:it.winId,
+      sw:dim.sw, sh:dim.sh, top:dim.top||0, bot:dim.bot||0, win:winSnap,
+      detail:bill.detail.map(d=>({...d})), glass:bill.glass.map(g=>({...g})) };
+    curListItem=idx; dimEditIdx=idx;
+    renderProjectList(); drawCanvas(); renderBill();
+    if(document.getElementById('reportMask').classList.contains('show')) renderReport(repIdx);
+    setSaveBtnMode(idx);
+    document.getElementById('inpCode').value=code; dim.code=code;
+    toast(renamed? ('已覆盖「'+code+'」：'+renamed) : ('已覆盖「'+code+'」：尺寸/樘数按录入值更新，未新增'));
+    document.getElementById('inpCode').focus();
+    return true;
+  }
+  // 保存按钮文案随「新建 / 覆盖」状态切换，避免改完还不知道是改还是加
+  function setSaveBtnMode(idx){
+    const b=document.getElementById('btnSaveDim'); if(!b) return;
+    const items=projects[curProject].items;
+    const nb=document.getElementById('btnNewRow');
+    if(idx>=0&&items[idx]) b.textContent='保存修改（覆盖 '+items[idx].code+'）';
+    else b.textContent='保存到本项目';
+    // 覆盖态常驻：再点保存还是改这一行，不会凭空多出一行；想录新的一樘点「＋新建一樘」
+    if(nb) nb.style.display=(idx>=0&&items[idx])?'inline-block':'none';
+  }
   // 保存后清空本条录入，焦点回到窗编号，进入下一樘循环（保留窗型 / 宽高 / 樘数）
   function resetInputs(){
-    document.getElementById('inpCode').value='';
+    const nc=(typeof nextCode==='function')?nextCode():'';
+    document.getElementById('inpCode').value=nc;
+    dim.code=nc;
     document.getElementById('inpSW').value='';
     document.getElementById('inpH2').value='';
     document.getElementById('inpTop').value='';
     document.getElementById('inpBot').value='';
-    dim.code=''; dim.sw=''; dim.sh=''; dim.top=''; dim.bot='';
+    dim.sw=''; dim.sh=''; dim.top=''; dim.bot='';
     syncFieldState();
     document.getElementById('inpCode').focus();
   }
   document.getElementById('btnSaveDim').onclick=saveDim;
+  document.getElementById('btnNewRow').onclick=()=>{
+    dimEditIdx=-1; setSaveBtnMode(-1); resetInputs();
+    toast('已退出覆盖，编号已换成下一个，继续录入新的一樘');
+  };
 
   // 按窗型拓扑联动可填字段：整高无梃窗扇高自动=窗高；亮子框按有无上/下亮显示，亮高自动反算
   function syncFieldState(){
     const shp=shapeOf(curWin);
     const bays=baysOf(curWin);
-    const fullNoH = shp.fullSash && !shp.hasH;
-    const elSh=document.getElementById('inpH2');
-    elSh.disabled=fullNoH;
-    if(fullNoH) elSh.value=document.getElementById('inpH').value;
+    // 分格尺寸一律允许手填：有开启扇就能填扇高，亮高字段按窗型显示但不禁用
+    document.getElementById('inpH2').disabled=!(shp.nSash>=1);
     const fieldTop=document.getElementById('fieldTop'), fieldBot=document.getElementById('fieldBot');
-    fieldTop.style.display=(bays.top && !fullNoH)?'':'none';
-    fieldBot.style.display=(bays.bot && !fullNoH)?'':'none';
-    if(fullNoH){
-      document.getElementById('inpTop').disabled=true;
-      document.getElementById('inpBot').disabled=true;
-    } else if(bays.top && bays.bot){
-      document.getElementById('inpTop').disabled=false;
-      document.getElementById('inpBot').disabled=true;
-    } else {
-      document.getElementById('inpTop').disabled=bays.top;
-      document.getElementById('inpBot').disabled=bays.bot;
-    }
+    fieldTop.style.display=(bays.top||shp.nSash>=1)?'':'none';
+    fieldBot.style.display=(bays.bot||shp.nSash>=1)?'':'none';
+    ['inpTop','inpBot'].forEach(id=>{ const e=document.getElementById(id); if(e) e.disabled=false; });
   }
-  function refreshAfterInput(){ syncDimInputs(); syncFieldState(); calcBays(); drawCanvas(); renderBill(); }
+  function refreshAfterInput(){
+    const prevW=dim.W, prevH=dim.H;
+    const elSW=document.getElementById('inpSW');
+    const swOld=elSW? (Number(elSW.value)||0) : 0;
+    syncDimInputs(); syncFieldState();
+    // 原来是满宽扇（扇宽=旧窗宽）时，改窗宽让扇宽跟着走，否则扇会留在框外
+    if(elSW && swOld>0 && Math.abs(swOld-Number(prevW))<=2 && Number(dim.W)!==Number(prevW)){
+      elSW.value=dim.W; dim.sw=dim.W;
+    }
+    clampSashW(); calcBays();
+    if(curWin && dim.sw && shapeOf(curWin).nSash>1){
+      toast('该窗型有 '+shapeOf(curWin).nSash+' 个开启扇，扇宽按录入值 '+dim.sw+' mm 计，多扇分格按排布均分');
+    }
+    if(Number(dim.W)!==Number(prevW)||Number(dim.H)!==Number(prevH)) fitWindowView();
+    drawCanvas(); renderBill();
+  }
 
   // 回车自动跳到下一个输入框并全选；最后一个录入框回车跳到「保存尺寸」按钮
   const DIM_FIELDS=['inpCode','inpQty','inpW','inpH','inpSW','inpH2','inpTop','inpBot'];
@@ -3258,6 +4070,21 @@
   ['inpW','inpH','inpSW','inpH2','inpTop','inpBot'].forEach(id=>{
     document.getElementById(id).oninput=()=>{ refreshAfterInput(); };
   });
+  // 扇宽上限：不超过本扇所在的横向分格宽（无中梃时就是窗宽），防止 1800 改 800 后扇画到框外
+  // 扇宽上限 = 窗宽：用户手填的扇宽必须生效，分格（固定格宽 = 窗宽 − 扇宽）跟着变；
+  // 只有超过窗宽才钳到窗宽（= 满宽扇，不再画竖梃）
+  function maxSashW(){
+    const W=Number(dim.W)||0;
+    return W>0? W : 0;
+  }
+  // 扇宽不做任何改写：录入多少就是多少（下料按这个分格算）；只有超过窗宽时给一句警告
+  function clampSashW(){
+    const el=document.getElementById('inpSW'); if(!el) return;
+    const cap=maxSashW(); if(!cap) return;
+    const sw=Number(el.value)||0;
+    dim.sw=sw;
+    if(sw>cap) bayWarning='扇宽 '+sw+' 大于窗宽 '+cap+'，请核对（数值按你输入保留，未做压缩）';
+  }
   function syncDimInputs(){
     const w=Number(document.getElementById('inpW').value), h=Number(document.getElementById('inpH').value);
     if(w) dim.W=w; if(h) dim.H=h;
@@ -3414,6 +4241,315 @@
   document.addEventListener('click', ()=>guideTypeDrop.classList.remove('open'));
   refreshGuideTypeUI();
 
+
+  // ===== 草图 / 照片录入：识别 JSON → 核对 → 命令层写入 =====
+  const impMask=document.getElementById('impMask');
+  let impParsed=null;
+  // 示例：1800×1500，下亮 300（横梃在 y=1200），整幅一个左开内倒扇；open 数组顺序 = x0,y0,x1,y1,type
+  const IMP_SAMPLE={"winCode":"C1","qty":1,"matchLibId":47,
+    "topology":{"v":[],"h":[{"y":1200,"x0":0,"x1":1800}],"open":[[0,0,1800,1200,"left-tilt"]],"mirror":false},
+    "dims":{"W":1800,"H":1500,"sw":1800,"sh":1200,"top":0,"bot":300},
+    "confidence":{"W":0.95,"H":0.9,"sw":0.8},"notes":"手写尺寸，扇宽数字略糊"};
+
+  function impNum(v){ return typeof v==='number' && isFinite(v); }
+  function impConf(c){ return (c===undefined||c===null)?'—':Math.round(c*100)+'%'; }
+  function impLevelCls(l){ return l==='err'?'imp-err':l==='warn'?'imp-warn':'imp-ok'; }
+
+  function impOpen(){ impParsed=null; impRenderReview([], null); document.getElementById('impNote').textContent=''; impPrev(null); impMask.classList.add('show'); }
+  function impClose(){ impMask.classList.remove('show'); }
+
+  function impRowsFrom(obj){
+    const d=obj.dims||{}, conf=obj.confidence||{}, rows=[];
+    const dimFields=[['W','框宽'],['H','框高'],['sw','扇宽'],['sh','扇高'],['top','上亮高'],['bot','下亮高']];
+    dimFields.forEach(([k,label])=>{
+      const v=d[k];
+      if(v===undefined||v===''){ rows.push({label,key:k,val:'',conf:null,note:'未给出',level:'warn'}); return; }
+      if(!impNum(v)||v<0){ rows.push({label,key:k,val:String(v),conf:conf[k],note:'不是有效非负数',level:'err'}); return; }
+      let note='', level='ok';
+      if(k==='sw' && impNum(d.W) && v>d.W){ note='扇宽大于框宽，请核对'; level='err'; }
+      if(level!=='err' && conf[k]!=null && conf[k]<0.8){ note='置信偏低，请人工核对'; level='warn'; }
+      rows.push({label,key:k,val:String(v),conf:conf[k],note,level});
+    });
+    const sh=impNum(d.sh)?d.sh:0, top=impNum(d.top)?d.top:0, bot=impNum(d.bot)?d.bot:0;
+    if(impNum(d.H) && sh+top+bot>d.H+1){
+      rows.push({label:'亮高校核',val:sh+'+'+top+'+'+bot,conf:null,note:'扇高+亮高超总高，页面会自动压缩',level:'warn'});
+    }
+    rows.push({label:'窗编号',key:'__code',val:obj.winCode||'',conf:null,note:'留空则自动编号',level:'ok'});
+    rows.push({label:'樘数',key:'__qty',val:String(obj.qty||1),conf:null,note:'',level:'ok'});
+    const topo=obj.topology||{};
+    const combo=topo.combo||obj.combo;
+    if(combo&&combo.kind==='corner'){
+      rows.push({label:'转角组合',val:(combo.angle||90)+'° 转角拼接',conf:null,note:'识别到拼接处 90° 标识：两个窗框在共享转角梃处 90° 组角拼接',level:'ok'});
+    }
+    return rows;
+  }
+
+  function impRenderReview(rows, matchRow){
+    const wrap=document.getElementById('impReviewWrap'), body=document.getElementById('impReviewBody');
+    const all=matchRow?rows.concat([matchRow]):rows;
+    wrap.style.display=all.length?'':'none';
+    body.innerHTML=all.map(r=>{
+      // 识别值直接做成输入框：数字不对可当场改，改完预览与采纳值一起更新（6.2.112）
+      let cell=r.val;
+      if(r.key){
+        const v=String(r.val===''?'':r.val).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+        cell='<input class="imp-cell" data-k="'+r.key+'" value="'+v+'" inputmode="'+(r.key==='__code'?'text':'decimal')+'">';
+      }
+      return '<tr>'+
+        '<td>'+r.label+'</td>'+
+        '<td>'+cell+'</td>'+
+        '<td>'+impConf(r.conf)+'</td>'+
+        '<td class="'+impLevelCls(r.level)+'">'+(r.note||'—')+'</td></tr>';
+    }).join('');
+    // 输入即时刷新预览；失焦（change）时重算校验与提示，按钮可用状态随之更新
+    body.querySelectorAll('.imp-cell').forEach(inp=>{
+      inp.addEventListener('input',()=>impCellEdit(inp.dataset.k,inp.value,false));
+      inp.addEventListener('change',()=>impCellEdit(inp.dataset.k,inp.value,true));
+    });
+    const bad=all.some(r=>r.level==='err');
+    const warns=all.filter(r=>r.level==='warn').length;
+    document.getElementById('impApply').disabled=bad;
+    document.getElementById('impSave').disabled=bad;
+    document.getElementById('impMeta').textContent=bad?'存在错误，请核对':(warns?('有 '+warns+' 条提示，可试填或保存'):'校验通过，可试填或保存');
+  }
+
+  // ===== 草图录入 · 窗型预览（把识别 JSON 画成示意图，用来核对代码对不对；6.2.111） =====
+  function impPrev(obj){
+    const svg=document.getElementById('impPrevSvg'), meta=document.getElementById('impPrevMeta');
+    if(!svg) return;
+    const d=(obj&&obj.dims)||{}, topo=(obj&&obj.topology)||{};
+    const W=+d.W, H=+d.H;
+    if(!isFinite(W)||!isFinite(H)||!(W>0)||!(H>0)){
+      svg.innerHTML='';
+      if(meta) meta.textContent=(obj? '框宽 / 框高缺失或无效':'等待识别 JSON');
+      return;
+    }
+    const BW=328,BH=288,padT=34,padL=46,padR=16,padB=22;
+    const k=Math.min((BW-padL-padR)/W,(BH-padT-padB)/H);
+    const w=W*k,h=H*k;
+    const ox=padL+((BW-padL-padR)-w)/2, oy=padT+((BH-padT-padB)-h)/2;
+    const X=x=>ox+x*k, Y=y=>oy+y*k;
+    const nX=v=>(v>0&&v<=1.0001)? v*W : v;
+    const nY=v=>(v>0&&v<=1.0001)? v*H : v;
+    const out=[];
+    // 外框
+    out.push(`<rect x="${X(0)}" y="${Y(0)}" width="${w}" height="${h}" fill="#eff3f7" stroke="#111" stroke-width="2"/>`);
+    // 竖梃
+    (Array.isArray(topo.v)?topo.v:[]).forEach(raw=>{
+      const x=nX(+raw); if(!(x>0)||x>=W) return;
+      out.push(`<line x1="${X(x)}" y1="${Y(0)}" x2="${X(x)}" y2="${Y(H)}" stroke="#111" stroke-width="1.6"/>`);
+    });
+    // 横梃（每段给他自己的 x0..x1，缺省贯穿）
+    const hYs=[];
+    (Array.isArray(topo.h)?topo.h:[]).forEach(seg=>{
+      let y,x0=0,x1=W;
+      if(Array.isArray(seg)){ y=seg[0]; x0=seg[1]!==undefined?seg[1]:0; x1=seg[2]!==undefined?seg[2]:W; }
+      else if(seg&&typeof seg==='object'){ y=seg.y; x0=seg.x0!==undefined?seg.x0:0; x1=seg.x1!==undefined?seg.x1:W; }
+      else y=seg;
+      y=nY(+y); x0=nX(+x0); x1=nX(+x1);
+      if(!(y>0)||y>=H) return;
+      hYs.push(y);
+      out.push(`<line x1="${X(x0)}" y1="${Y(y)}" x2="${X(x1)}" y2="${Y(y)}" stroke="#111" stroke-width="1.6"/>`);
+    });
+    // 上亮 / 下亮：只有尺寸、没给横梃分格时，按亮高补一条分界线，方便肉眼核对
+    const hasY=v=>hYs.some(yy=>Math.abs(yy-v)<=2);
+    if(+d.top>0&&!(+d.top>=H)&&!hasY(+d.top)){
+      out.push(`<line x1="${X(0)}" y1="${Y(+d.top)}" x2="${X(W)}" y2="${Y(+d.top)}" stroke="#111" stroke-width="1.6"/>`);
+    }
+    if(+d.bot>0&&!(+d.bot>=H)&&!hasY(H-(+d.bot))){
+      out.push(`<line x1="${X(0)}" y1="${Y(H-(+d.bot))}" x2="${X(W)}" y2="${Y(H-(+d.bot))}" stroke="#111" stroke-width="1.6"/>`);
+    }
+    // 开启扇
+    let open=Array.isArray(topo.open)?topo.open:[];
+    if(open.length&&typeof open[0]==='number') open=[open];
+    const OPEN_LABEL={'left-casement':'左开','right-casement':'右开','left-tilt':'左开内倒','right-tilt':'右开内倒'};
+    open.forEach(o=>{
+      if(!Array.isArray(o)||o.length<4) return;
+      const x0=nX(+o[0]),y0=nY(+o[1]),x1=nX(+o[2]),y1=nY(+o[3]);
+      const typ=o[4]||'';
+      const rx=X(Math.min(x0,x1)), ry=Y(Math.min(y0,y1));
+      const rw=Math.abs(X(x1)-X(x0)), rh=Math.abs(Y(y1)-Y(y0));
+      if(!(rw>1)||!(rh>1)) return;
+      out.push(`<rect x="${rx}" y="${ry}" width="${rw}" height="${rh}" fill="#dceaf7" fill-opacity=".55" stroke="#2f6db5" stroke-width="1.8"/>`);
+      const toL=(typ.indexOf('left')===0);
+      const hx=toL? rx : rx+rw;                       // 铰链侧（粗线那一侧）
+      out.push(`<line x1="${hx}" y1="${ry}" x2="${hx}" y2="${ry+rh}" stroke="#2f6db5" stroke-width="2.4"/>`);
+      const isTilt=(typ.indexOf('tilt')>=0);
+      // 开启线：从铰链边中点连到对边上下两角，画成「〈」三角，看得出整扇怎么开
+      const mx=toL? rx+2 : rx+rw-2, px=toL? rx+rw-2 : rx+2;
+      out.push(`<polyline points="${px},${ry+2} ${mx},${ry+rh/2} ${px},${ry+rh-2}" fill="none" stroke="#2f6db5" stroke-width="1.2" stroke-linejoin="round"/>`);
+      // 开启方向箭头：左开朝左、右开朝右（12-31 口径），箭头落在开启侧
+      const ay=ry+rh*0.78, cx0=rx+rw*0.5, span=Math.max(10,rw*0.14), sgn=toL? -1 : 1;
+      out.push(`<line x1="${cx0-sgn*span}" y1="${ay}" x2="${cx0+sgn*span}" y2="${ay}" stroke="#2f6db5" stroke-width="1" marker-end="url(#impArrow)"/>`);
+      if(isTilt){
+        // 内倒折线（口径按用户 12-31 修正）：左上角 → 扇底边中点 → 右上角，成「V」折线
+        const tx=Math.min(6,rw*0.12), by=ry+rh-2;
+        out.push(`<polyline points="${rx+tx},${ry+2} ${rx+rw/2},${by} ${rx+rw-tx},${ry+2}" fill="none" stroke="#2f6db5" stroke-width="1.2" stroke-linejoin="round"/>`);
+      }
+      const lab=OPEN_LABEL[typ]||typ;
+      if(lab) out.push(`<text x="${rx+rw/2}" y="${ry+rh/2+3.5}" font-size="10" fill="#2f6db5" text-anchor="middle">${lab}</text>`);
+    });
+    // 尺寸：总宽在上、总高在左
+    const dimC='#2f6db5';
+    out.push(`<line x1="${X(0)}" y1="${Y(0)-14}" x2="${X(W)}" y2="${Y(0)-14}" stroke="${dimC}" stroke-width="1"/>`);
+    out.push(`<line x1="${X(0)}" y1="${Y(0)-18}" x2="${X(0)}" y2="${Y(0)-10}" stroke="${dimC}" stroke-width="1"/>`);
+    out.push(`<line x1="${X(W)}" y1="${Y(0)-18}" x2="${X(W)}" y2="${Y(0)-10}" stroke="${dimC}" stroke-width="1"/>`);
+    out.push(`<text x="${X(W/2)}" y="${Y(0)-20}" font-size="12" fill="${dimC}" text-anchor="middle">${W}</text>`);
+    out.push(`<line x1="${X(0)-16}" y1="${Y(0)}" x2="${X(0)-16}" y2="${Y(H)}" stroke="${dimC}" stroke-width="1"/>`);
+    out.push(`<line x1="${X(0)-20}" y1="${Y(0)}" x2="${X(0)-12}" y2="${Y(0)}" stroke="${dimC}" stroke-width="1"/>`);
+    out.push(`<line x1="${X(0)-20}" y1="${Y(H)}" x2="${X(0)-12}" y2="${Y(H)}" stroke="${dimC}" stroke-width="1"/>`);
+    out.push(`<text x="${X(0)-24}" y="${Y(H/2)}" font-size="12" fill="${dimC}" text-anchor="middle" transform="rotate(-90 ${X(0)-24} ${Y(H/2)})">${H}</text>`);
+    // 扇宽 / 扇高 / 上亮 / 下亮：只标识别到的值
+    const bits=[];
+    bits.push('总宽 '+Math.round(W)+' × 总高 '+Math.round(H));
+    if(+d.sw>0) bits.push('扇宽 '+d.sw);
+    if(+d.sh>0) bits.push('扇高 '+d.sh);
+    if(+d.top>0) bits.push('上亮 '+d.top);
+    if(+d.bot>0) bits.push('下亮 '+d.bot);
+    if(+obj.qty>1) bits.push('×'+obj.qty+' 樘');
+    if(topo.combo&&topo.combo.kind==='corner') bits.push('含 90° 转角组合');
+    out.push('<defs><marker id="impArrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#2f6db5"/></marker></defs>');
+    if(meta) meta.textContent=bits.length? bits.join(' · ') : '仅外框尺寸';
+    svg.innerHTML=out.join('');
+  }
+
+  async function impValidate(){
+    const raw=document.getElementById('impJson').value.trim();
+    if(!raw){ toast('请先粘贴识别 JSON'); return; }
+    let obj;
+    try{ obj=JSON.parse(raw); }catch(e){ impRenderReview([{label:'JSON',val:'—',conf:null,note:'解析失败：'+e.message,level:'err'}],null); impPrev(null); return; }
+    impParsed=obj;
+    impPrev(obj);
+    const rows=impRowsFrom(obj);
+    let matchRow=null;
+    if(obj.matchLibId!=null){
+      const r=await WinHub.execute('library.describe',{winId:Number(obj.matchLibId)});
+      if(r.ok){ matchRow={label:'图库匹配',val:'#'+obj.matchLibId,conf:null,note:'已匹配图库窗型',level:'ok'}; }
+      else{ matchRow={label:'图库匹配',val:'#'+obj.matchLibId,conf:null,note:'图库无此编号，按自定义处理',level:'warn'}; }
+    } else {
+      matchRow={label:'图库匹配',val:'自定义',conf:null,note:'未给编号，拓扑需在 DIY 画布补画',level:'warn'};
+    }
+    impMatchRow=matchRow;
+    impRenderReview(rows, matchRow);
+    const note=(obj.notes||'').trim();
+    document.getElementById('impNote').textContent=note?('备注：'+note):'';
+  }
+
+  // 识别 JSON 的拓扑 → 图库元组口径的窗型对象（v 竖梃比例 / h 横梃[y,x0,x1] / open[x0,x1,y0,y1]）
+  // 6.2.112：识别出来的中梃、亮子分界直接落到主画布窗型上，否则画布还显示图库默认窗型，中梃与亮子都会丢
+  function impWinFromJson(obj){
+    const d=(obj&&obj.dims)||{}, t=(obj&&obj.topology)||{};
+    const W=+d.W, H=+d.H;
+    if(!isFinite(W)||!isFinite(H)||!(W>0)||!(H>0)) return null;
+    const nX=v=>{ const n=+v; return (n>0&&n<=1.0001)? n : n/W; };
+    const nY=v=>{ const n=+v; return (n>0&&n<=1.0001)? n : n/H; };
+    const rd=n=>Math.round(n*10000)/10000;
+    const v=(Array.isArray(t.v)?t.v:[]).map(x=>rd(nX(x))).filter(x=>x>0.002&&x<0.998).sort((a,b)=>a-b);
+    const h=[], hYs=[];
+    (Array.isArray(t.h)?t.h:[]).forEach(seg=>{
+      let y=null, x0=0, x1=1;
+      if(Array.isArray(seg)){ y=seg[0]; if(seg[1]!==undefined) x0=seg[1]; if(seg[2]!==undefined) x1=seg[2]; }
+      else if(seg&&typeof seg==='object'){ y=seg.y; if(seg.x0!==undefined) x0=seg.x0; if(seg.x1!==undefined) x1=seg.x1; }
+      else y=seg;
+      const ry=nY(y);
+      if(!isFinite(ry)||!(ry>0.002)||!(ry<0.998)) return;
+      h.push([rd(ry),rd(nX(x0)),rd(nX(x1))]); hYs.push(ry);
+    });
+    const hasY=y=>hYs.some(yy=>Math.abs(yy-y)<0.006);
+    const top=+d.top||0, bot=+d.bot||0;
+    if(top>0&&top<H&&!hasY(top/H)){ h.push([rd(top/H),0,1]); hYs.push(top/H); }
+    if(bot>0&&bot<H&&!hasY(1-bot/H)){ h.push([rd(1-bot/H),0,1]); hYs.push(1-bot/H); }
+    h.sort((a,b)=>a[0]-b[0]);
+    let raw=(Array.isArray(t.open)?t.open:[]);
+    if(raw.length&&typeof raw[0]==='number') raw=[raw];
+    const open=[];
+    raw.forEach(o=>{
+      if(!Array.isArray(o)||o.length<4) return;
+      const x0=nX(o[0]), y0=nY(o[1]), x1=nX(o[2]), y1=nY(o[3]);
+      // 命令层口径 open=[x0,y0,x1,y1,type]，图库口径是 [x0,x1,y0,y1]，这里做一次转置
+      open.push([rd(Math.min(x0,x1)),rd(Math.max(x0,x1)),rd(Math.min(y0,y1)),rd(Math.max(y0,y1)),o[4]||'']);
+    });
+    return { id:'P'+Date.now(), ratio:+(W/H).toFixed(3), v:v, h:h, open:open, mirror:!!t.mirror, name:'识别窗型' };
+  }
+
+  let impMatchRow=null;   // 最近一次的「图库匹配」行，改值后重算表格时继续展示
+  // 核对表改值：写回 impParsed，数字即时刷预览；change 时重算整表提示
+  function impCellEdit(key,raw,commit){
+    if(!impParsed) return;
+    if(key==='__code'){ impParsed.winCode=String(raw||'').trim(); }
+    else if(key==='__qty'){ const n=Number(raw); impParsed.qty=(isFinite(n)&&n>0)?Math.round(n):1; }
+    else {
+      impParsed.dims=impParsed.dims||{};
+      const n=Number(raw);
+      if(String(raw).trim()===''||!isFinite(n)) delete impParsed.dims[key];
+      else impParsed.dims[key]=n;
+    }
+    impPrev(impParsed);
+    if(commit) impRenderReview(impRowsFrom(impParsed),impMatchRow);
+  }
+
+  async function impApply(save){
+    if(!impParsed){ toast('请先校验解析'); return; }
+    const d=impParsed.dims||{};
+    const params={};
+    if(impParsed.winCode) params.code=impParsed.winCode;
+    if(impParsed.qty!==undefined) params.qty=Number(impParsed.qty)||1;
+    ['W','H','sw','sh','top','bot'].forEach(k=>{ if(d[k]!==undefined&&d[k]!=='') params[k]=d[k]; });
+    if(!impNum(params.W)||!impNum(params.H)){ toast('框宽 / 框高缺失或无效'); return; }
+    if(impParsed.matchLibId!=null){
+      const r1=await WinHub.execute('library.import',{winId:Number(impParsed.matchLibId)});
+      if(!r1.ok){ toast('导入窗型失败：'+((r1.error&&r1.error.message)||JSON.stringify(r1.error))); return; }
+    }
+    const topo=impParsed.topology||{};
+    if(topo.combo||topo.v||topo.h||topo.open){
+      let open=Array.isArray(topo.open)?topo.open:[];
+      if(open.length&&typeof open[0]==='number') open=[open];
+      // combo 是可选项：只有真是对象时才传，传 null 会被参数校验判为类型错（6.2.111 修）
+      const applyParams={ W:params.W, H:params.H, v:topo.v||[], h:topo.h||[], open:open, mirror:!!topo.mirror };
+      const combo=topo.combo||impParsed.combo;
+      if(combo&&typeof combo==='object') applyParams.combo=combo;
+      const r0=await WinHub.execute('sketch.topology.apply',applyParams);
+      if(!r0.ok){ toast('拓扑落型失败：'+((r0.error&&r0.error.message)||JSON.stringify(r0.error))); return; }
+    }
+    const r2=await WinHub.execute('win.entry',params);
+    if(!r2.ok){ toast('录入失败：'+((r2.error&&r2.error.message)||JSON.stringify(r2.error))); return; }
+    if((r2.warnings||[]).length) document.getElementById('impNote').textContent='提示：'+r2.warnings.join('；');
+    // 识别拓扑落到主画布窗型（中梃、亮子分界都在这里），再按识别亮高重算分带
+    const impWin=impWinFromJson(impParsed);
+    if(impWin){
+      curWin=impWin;
+      // 清单里显示的窗型名：优先用识别 JSON 的「图库匹配」编号
+      const mid=(impParsed&&impParsed.matchLibId!=null)? Number(impParsed.matchLibId) : null;
+      curWin.libLabel = (mid!=null && isFinite(mid)) ? ('#'+mid+' 内开窗') : '识别窗型';
+      curWin.__typeName = curWin.libLabel;
+      if(params.top!==undefined) dim.top=Number(params.top)||0;
+      if(params.bot!==undefined) dim.bot=Number(params.bot)||0;
+      const eTop=document.getElementById('inpTop'), eBot=document.getElementById('inpBot');
+      if(eTop) eTop.value=dim.top||'';
+      if(eBot) eBot.value=dim.bot||'';
+      try{ calcBays(); }catch(e){}
+      if(params.top!==undefined){ dim.top=Number(params.top)||0; if(eTop) eTop.value=dim.top||''; }
+      if(params.bot!==undefined){ dim.bot=Number(params.bot)||0; if(eBot) eBot.value=dim.bot||''; }
+      drawCanvas();
+      try{ fitWindowView(); }catch(e){}
+    }
+    if(save){
+      const r3=await WinHub.execute('win.save',{});
+      if(!r3.ok){ toast('保存失败：'+((r3.error&&r3.error.message)||JSON.stringify(r3.error))); return; }
+      toast('已保存：'+((r3.result&&r3.result.code)||''));
+    } else { toast('已试填到录入区，核对无误后再保存'); }
+    impClose();
+  }
+
+  document.getElementById('impClose').onclick=impClose;
+  document.getElementById('impCancel').onclick=impClose;
+  impMask.addEventListener('click',e=>{ if(e.target===impMask) impClose(); });
+  document.getElementById('impSample').onclick=()=>{ document.getElementById('impJson').value=JSON.stringify(IMP_SAMPLE,null,2); impValidate(); };
+  document.getElementById('impClear').onclick=()=>{ document.getElementById('impJson').value=''; impParsed=null; impRenderReview([],null); document.getElementById('impNote').textContent=''; impPrev(null); };
+  document.getElementById('impValidate').onclick=impValidate;
+  document.getElementById('impApply').onclick=()=>impApply(false);
+  document.getElementById('impSave').onclick=()=>impApply(true);
+
   // ===== toast =====
   let t;
   function toast(msg){
@@ -3421,6 +4557,2062 @@
     box.textContent=msg; box.classList.add('show');
     clearTimeout(t); t=setTimeout(()=>box.classList.remove('show'),1600);
   }
+</script>
+<!-- ENGINE:BEGIN 命令层 v0.1（来源 engine/，由 work/inject.js 重新注入；勿手改本块） -->
+<script>
+/* 命令层内核（来源 engine/command-core.js） */
+/* ============================================================================
+ * 系统窗设计算料软件 · 命令层内核（command-core.js）
+ * ----------------------------------------------------------------------------
+ * 职责：命令注册表、参数校验、分发、批量事务、目录检索、状态巡检。
+ * 不依赖 DOM，也不依赖具体业务函数——业务全部通过 host 注入。
+ *
+ * 用法（浏览器）：
+ *   const hub = CmdCore.createHub({ host: window.WinHost });
+ *   CmdCommands.register(hub);
+ *   hub.execute('bill.compute', {});
+ *
+ * 用法（Node）：
+ *   const { createHub } = require('./command-core.js');
+ * ==========================================================================*/
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.CmdCore = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  var VERSION = '0.1.0';
+
+  /* 权限分级：read 只读 / edit 可改草稿与录入 / save 可落库（保存、删除、建项目、导出） */
+  var PERM_RANK = { read: 0, edit: 1, save: 2 };
+  function normalizePerm(v) {
+    v = String(v || 'save').toLowerCase();
+    return PERM_RANK[v] !== undefined ? v : 'save';
+  }
+
+  /* ---------------------------------------------------------------- 表达式 */
+
+  var IDENT = /[A-Za-z_][A-Za-z0-9_]*/g;
+
+  /**
+   * 长度表达式求值。支持 1200 / "1200" / "H-100" / "W/2" / "A-B/2"。
+   * ctx 提供 W,H,sw,sh,top,bot 等数值变量。
+   * 只允许数字与四则运算，变量必须能在 ctx 里查到，杜绝任意代码执行。
+   */
+  function evalLength(raw, ctx) {
+    ctx = ctx || {};
+    if (typeof raw === 'number') {
+      if (!isFinite(raw)) throw new Error('长度不是有限数');
+      return raw;
+    }
+    if (raw === null || raw === undefined) throw new Error('长度为空');
+    var s = String(raw).trim();
+    if (s === '') throw new Error('长度为空');
+    if (/^-?\d+(\.\d+)?$/.test(s)) return Number(s);
+    if (!/^[0-9A-Za-z_+\-*/().\s]+$/.test(s)) {
+      throw new Error('长度表达式含非法字符：' + s);
+    }
+    var used = s.match(IDENT) || [];
+    var unknown = used.filter(function (id) { return !(id in ctx); });
+    if (unknown.length) throw new Error('未知变量 ' + unknown.join(',') + '（可用：' + Object.keys(ctx).join(',') + '）');
+    var expr = s.replace(IDENT, function (id) {
+      var v = ctx[id];
+      if (typeof v !== 'number' || !isFinite(v)) throw new Error('变量 ' + id + ' 不是有效数值');
+      return '(' + v + ')';
+    });
+    if (!/^[0-9+\-*/().\s]+$/.test(expr)) throw new Error('长度表达式非法：' + s);
+    var val;
+    try {
+      val = Function('"use strict";return (' + expr + ');')();
+    } catch (e) {
+      throw new Error('长度表达式无法计算：' + s);
+    }
+    if (typeof val !== 'number' || !isFinite(val)) throw new Error('长度表达式结果无效：' + s);
+    return val;
+  }
+
+  /* ---------------------------------------------------------------- 校验器 */
+
+  // schema 写法：'LengthExpr!' 必填 / 'LengthExpr?' 可选；类型见下。
+  function parseSpec(spec) {
+    var s = String(spec || 'Any?').trim();
+    var required = /!$/.test(s);
+    s = s.replace(/[!?]$/, '');
+    var parts = s.split(':');
+    return { type: parts[0], arg: parts[1] || '', required: required };
+  }
+
+  function isPlainObj(v) { return v !== null && typeof v === 'object' && !Array.isArray(v); }
+
+  function fail(field, expected, got) {
+    return { ok: false, error: { field: field, expected: expected, got: describe(got) } };
+  }
+  /** 带原因的参数错误：把表达式/求值失败的具体原因一并交给调用方 */
+  function failWith(field, expected, got, message) {
+    return { ok: false, error: { field: field, expected: expected, got: describe(got), message: message } };
+  }
+  function describe(v) {
+    if (v === undefined) return 'undefined';
+    if (v === null) return 'null';
+    if (Array.isArray(v)) return 'array(' + v.length + ')';
+    return typeof v + '(' + JSON.stringify(v) + ')';
+  }
+
+  /** 校验并按类型归一化。返回 {ok, params} 或 {ok:false, error} */
+  function validate(input, schema, lenCtx) {
+    var src = isPlainObj(input) ? input : {};
+    var out = {};
+    var keys = Object.keys(schema || {});
+    for (var i = 0; i < keys.length; i++) {
+      var key = keys[i];
+      var spec = parseSpec(schema[key]);
+      var has = Object.prototype.hasOwnProperty.call(src, key) && src[key] !== undefined && src[key] !== '';
+      if (!has) {
+        if (spec.required) return fail(key, spec.type + '（必填）', undefined);
+        continue;
+      }
+      var v = src[key];
+      switch (spec.type) {
+        case 'LengthExpr':
+          try { out[key] = evalLength(v, lenCtx || {}); }
+          catch (e) { return failWith(key, 'LengthExpr 长度表达式', v, e.message); }
+          break;
+        case 'Int':
+          if (typeof v !== 'number' || !isFinite(v) || Math.floor(v) !== v) return fail(key, 'Int 整数', v);
+          out[key] = v; break;
+        case 'Num':
+          if (typeof v !== 'number' || !isFinite(v)) return fail(key, 'Num 数值', v);
+          out[key] = v; break;
+        case 'Str':
+          if (typeof v !== 'string') return fail(key, 'Str 字符串', v);
+          out[key] = v.trim(); break;
+        case 'Bool':
+          if (typeof v !== 'boolean') return fail(key, 'Bool 布尔', v);
+          out[key] = v; break;
+        case 'Enum':
+          var allowed = spec.arg.split('|');
+          if (allowed.indexOf(String(v)) < 0) return fail(key, 'Enum(' + allowed.join('|') + ')', v);
+          out[key] = v; break;
+        case 'WinId':
+          var wid = (typeof v === 'number') ? v : Number(String(v).replace(/^#/, ''));
+          if (!isFinite(wid) || Math.floor(wid) !== wid) return fail(key, 'WinId 窗型编号', v);
+          out[key] = wid; break;
+        case 'Cell':
+          if (!Array.isArray(v) || v.length !== 4 || v.some(function (n) { return typeof n !== 'number'; })) return fail(key, 'Cell [x0,y0,x1,y1]', v);
+          out[key] = v.slice(); break;
+        case 'Arr':
+          if (!Array.isArray(v)) return fail(key, 'Arr 数组', v);
+          out[key] = v; break;
+        case 'Obj':
+          if (!isPlainObj(v)) return fail(key, 'Obj 对象', v);
+          out[key] = v; break;
+        case 'Any':
+          out[key] = v; break;
+        default:
+          out[key] = v;
+      }
+    }
+    // 未声明的额外字段一律拒绝，避免拼错参数静默生效
+    var extra = Object.keys(src).filter(function (k) { return !(k in (schema || {})); });
+    if (extra.length) return { ok: false, error: { field: extra[0], expected: '未声明参数（可用：' + keys.join(',') + '）', got: 'extra' } };
+    return { ok: true, params: out };
+  }
+
+  /* ------------------------------------------------------------------ Hub */
+
+  function createHub(opts) {
+    opts = opts || {};
+    var host = opts.host || {};
+    var registry = new Map();
+    var permission = normalizePerm(opts.permission);
+
+    function register(def) {
+      if (!def || !def.id) throw new Error('命令缺少 id');
+      if (registry.has(def.id)) throw new Error('命令重复注册：' + def.id);
+      registry.set(def.id, {
+        id: def.id,
+        label: def.label || def.id,
+        aliases: def.aliases || [],
+        input: def.input || '',
+        doc: def.doc || '',
+        schema: def.schema || {},
+        undo: def.undo || '',
+        perm: normalizePerm(def.perm),
+        impl: def.impl
+      });
+      return def.id;
+    }
+
+    function has(id) { return registry.has(id); }
+    function get(id) { return registry.get(id); }
+    function all() { return Array.from(registry.values()); }
+
+    /** 从 host 取长度上下文（W/H/sw/sh…），失败则空对象 */
+    function lenCtx() {
+      try { return (host.lengthContext && host.lengthContext()) || {}; }
+      catch (e) { return {}; }
+    }
+
+    function buildCtx(warnings) {
+      var lc = lenCtx();
+      return {
+        hub: hub,
+        host: host,
+        version: VERSION,
+        len: function (raw) { return evalLength(raw, lc); },
+        warn: function (msg) { warnings.push(String(msg)); },
+        require: function (method, id) {
+          if (typeof host[method] !== 'function') {
+            var err = new Error('host 未实现 ' + method + '（命令 ' + id + ' 需要）');
+            err.code = 'HOST_UNSUPPORTED';
+            throw err;
+          }
+          return host[method].bind(host);
+        }
+      };
+    }
+
+    /**
+     * 单条执行，返回统一契约。
+     * impl 可返回 Promise（如截图转 PNG），此时 execute 返回 Promise，
+     * 调用方需 await；同步命令仍返回普通对象。
+     */
+    function execute(id, params) {
+      var def = registry.get(id);
+      if (!def) {
+        return { ok: false, error: { code: 'UNKNOWN_COMMAND', message: '没有这个命令：' + id + '（用 list_commands 查）' } };
+      }
+      if (PERM_RANK[def.perm] > PERM_RANK[permission]) {
+        return {
+          ok: false,
+          error: {
+            code: 'PERMISSION_DENIED',
+            message: '当前权限为 ' + permission + '，命令 ' + id + ' 需要 ' + def.perm + ' 权限',
+            need: def.perm
+          }
+        };
+      }
+      var v = validate(params, def.schema, lenCtx());
+      if (!v.ok) return { ok: false, error: v.error };
+
+      var warnings = [];
+      var ctx = buildCtx(warnings);
+      var started = Date.now();
+
+      function ok(result) {
+        var undoStep = def.undo;
+        if (result && typeof result === 'object' && result.undoStep) {
+          undoStep = result.undoStep;
+          delete result.undoStep;
+        }
+        return {
+          ok: true,
+          result: result === undefined ? null : result,
+          warnings: warnings,
+          undoStep: undoStep || null,
+          ms: Date.now() - started
+        };
+      }
+      function bad(e) {
+        return {
+          ok: false,
+          warnings: warnings,
+          error: { code: e.code || 'COMMAND_FAILED', message: e.message || String(e) },
+          ms: Date.now() - started
+        };
+      }
+
+      var out;
+      try { out = def.impl(ctx, v.params); }
+      catch (e) { return bad(e); }
+      if (out && typeof out.then === 'function') {
+        return out.then(ok, bad);
+      }
+      return ok(out);
+    }
+
+    /**
+     * 批量执行（始终返回 Promise）。rollback=true 时整批原子：任一步失败，恢复到开头快照。
+     * 依赖 host.snapshot() / host.restore(snap)。
+     */
+    async function batch(req) {
+      req = req || {};
+      var list = req.commands;
+      if (!Array.isArray(list) || !list.length) {
+        return { ok: false, error: { code: 'BAD_BATCH', message: 'commands 必须是非空数组' } };
+      }
+      var rollback = req.rollback !== false;
+      var snap = null;
+      if (rollback) {
+        if (typeof host.snapshot !== 'function' || typeof host.restore !== 'function') {
+          return { ok: false, error: { code: 'NO_SNAPSHOT', message: 'host 未提供 snapshot/restore，无法保证回滚；显式传 rollback:false 可强制执行' } };
+        }
+        snap = host.snapshot();
+      }
+      var results = [];
+      for (var i = 0; i < list.length; i++) {
+        var step = list[i] || {};
+        var r = await execute(step.id || step.command, step.params);
+        r.step = i;
+        results.push(r);
+        if (!r.ok) {
+          if (rollback) {
+            try { host.restore(snap); }
+            catch (e) { return { ok: false, completed: i, results: results, rolledBack: false, error: { code: 'ROLLBACK_FAILED', message: e.message } }; }
+          }
+          return { ok: false, completed: i, rolledBack: rollback, results: results, error: r.error };
+        }
+      }
+      return { ok: true, completed: list.length, rolledBack: false, results: results };
+    }
+
+    /** 命令目录检索 */
+    function listCommands(filter, detail) {
+      var q = String(filter || '').trim().toLowerCase();
+      var hits = [];
+      registry.forEach(function (def) {
+        var score = 0;
+        var idLow = def.id.toLowerCase();
+        var labelLow = String(def.label).toLowerCase();
+        if (!q) score = 1;
+        else if (idLow.indexOf(q) >= 0) score = 4;
+        else if (labelLow.indexOf(q) >= 0) score = 3;
+        else if (def.aliases.some(function (a) { return String(a).toLowerCase().indexOf(q) >= 0; })) score = 2;
+        else if (String(def.doc).toLowerCase().indexOf(q) >= 0) score = 1;
+        if (score) hits.push({ def: def, score: score });
+      });
+      hits.sort(function (a, b) { return b.score - a.score || a.def.id.localeCompare(b.def.id); });
+      return {
+        total: hits.length,
+        matches: hits.map(function (h) {
+          var d = h.def;
+          var item = { id: d.id, label: d.label, input: d.input, perm: d.perm };
+          if (d.aliases.length) item.aliases = d.aliases;
+          if (detail) { item.doc = d.doc; item.schema = d.schema; item.undo = d.undo; }
+          else if (d.doc) item.doc = d.doc.slice(0, 120);
+          return item;
+        })
+      };
+    }
+
+    /** 状态巡检：state / layout / bill / selection。host 方法可能是同步返回，也可能经桥接返回 Promise，统一 await。 */
+    async function inspect(what) {
+      var map = {
+        state: 'state',
+        layout: 'layout',
+        bill: 'bill',
+        selection: 'selection'
+      };
+      var key = map[what || 'state'];
+      if (!key) return { ok: false, error: { code: 'BAD_WHAT', message: 'what 只能是 state/layout/bill/selection' } };
+      if (typeof host[key] !== 'function') {
+        // layout/bill/selection 允许多数场合缺省
+        if (key === 'selection') return { ok: true, result: null };
+        return { ok: false, error: { code: 'HOST_UNSUPPORTED', message: 'host 未实现 ' + key } };
+      }
+      try {
+        var r = host[key]();
+        if (r && typeof r.then === 'function') r = await r;
+        return { ok: true, result: r };
+      }
+      catch (e) { return { ok: false, error: { code: 'INSPECT_FAILED', message: e.message } }; }
+    }
+
+    /** 截图：host.render 可能是异步的（SVG→PNG），统一包成 Promise */
+    async function render(opts) {
+      if (typeof host.render !== 'function') {
+        return { ok: false, error: { code: 'HOST_UNSUPPORTED', message: 'host 未实现 render（需要浏览器环境）' } };
+      }
+      try {
+        var r = await host.render(opts || {});
+        return { ok: true, result: r };
+      } catch (e) {
+        return { ok: false, error: { code: 'RENDER_FAILED', message: e.message } };
+      }
+    }
+
+    var hub = {
+      VERSION: VERSION,
+      register: register,
+      has: has,
+      get: get,
+      all: all,
+      execute: execute,
+      batch: batch,
+      listCommands: listCommands,
+      inspect: inspect,
+      render: render,
+      host: host,
+      getPermission: function () { return permission; },
+      setPermission: function (v) { permission = normalizePerm(v); return permission; }
+    };
+    return hub;
+  }
+
+  return {
+    VERSION: VERSION,
+    createHub: createHub,
+    evalLength: evalLength,
+    validate: validate
+  };
+});
+
+</script>
+<script>
+/* 命令表（来源 engine/commands-window.js） */
+/* ============================================================================
+ * 系统窗设计算料软件 · 命令表（commands-window.js）
+ * ----------------------------------------------------------------------------
+ * 全部业务动作收在这里，一条命令 = 一个 id + 一份 schema + 一段转发。
+ * 新增功能只需 register 一条，MCP 层与客户端都不用改。
+ *
+ * 依赖：command-core.js（CmdCore）。业务实现全部在 host 里，见 host-browser.js。
+ * ==========================================================================*/
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) module.exports = factory();
+  else root.CmdCommands = factory();
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  'use strict';
+
+  var OPENTYPE = 'left-casement|right-casement|left-tilt|right-tilt';
+
+  // 权限分级：read 只读 / edit 可改草稿与录入 / save 可落库
+  var PERM = {
+    // 落库（save）
+    'project.create': 'save', 'project.delete': 'save',
+    'win.save': 'save', 'win.delete': 'save', 'win.dup': 'save',
+    'library.save': 'save', 'series.delete': 'save', 'report.export': 'save',
+    // 可改（edit）
+    'project.select': 'edit', 'win.entry': 'edit', 'win.update': 'edit', 'win.reset': 'edit',
+    'library.import': 'edit',
+    'series.use': 'edit', 'series.upsert': 'edit', 'process.set': 'edit',
+    'node.adjacency.set': 'edit', 'formula.set': 'edit',
+    'sketch.frame.create': 'edit', 'sketch.frame.delete': 'edit', 'sketch.vmullion': 'edit',
+    'sketch.hmullion': 'edit', 'sketch.segment.move': 'edit', 'sketch.segment.delete': 'edit',
+    'sketch.sash': 'edit', 'sketch.sash.type': 'edit', 'sketch.guide': 'edit',
+    'sketch.ortho': 'edit', 'sketch.grid': 'edit', 'sketch.undo': 'edit', 'sketch.redo': 'edit',
+    'sketch.clear': 'edit', 'sketch.topology.apply': 'edit',
+    'dim.show': 'edit', 'dim.set': 'edit', 'dim.sagitta': 'edit', 'dim.auto': 'edit',
+    'view.fit': 'edit', 'view.zoom': 'edit', 'view.pan': 'edit', 'view.mode': 'edit',
+    'glass.set': 'edit', 'hardware.set': 'edit'
+    // 其余默认 read
+  };
+
+  function register(hub) {
+    // hub 里带 register，命令实现统一从 ctx.host 取业务能力
+    var cmd = function (id, label, input, schema, impl, extra) {
+      extra = extra || {};
+      hub.register({
+        id: id,
+        label: label,
+        input: input,
+        schema: schema,
+        impl: impl,
+        doc: extra.doc || '',
+        aliases: extra.aliases || [],
+        undo: extra.undo || '',
+        perm: extra.perm || PERM[id] || 'read'
+      });
+    };
+
+    /* ============================ A. 项目 ============================ */
+
+    cmd('project.list', '项目列表', '{}', {}, function (c) {
+      return c.require('projects', 'project.list')();
+    }, { aliases: ['项目', 'projects'] });
+
+    cmd('project.create', '新建项目', '{name: Str!}', { name: 'Str!' }, function (c, p) {
+      return c.require('createProject', 'project.create')(p.name);
+    }, { undo: '新建项目' });
+
+    cmd('project.select', '切换项目', '{id: Int!}', { id: 'Int!' }, function (c, p) {
+      return c.require('selectProject', 'project.select')(p.id);
+    }, { aliases: ['打开项目'] });
+
+    cmd('project.delete', '删除项目', '{id: Int!}', { id: 'Int!' }, function (c, p) {
+      return c.require('deleteProject', 'project.delete')(p.id);
+    }, { undo: '删除项目' });
+
+    cmd('project.aggregate', '项目累计汇总', '{projectId?: Int}', { projectId: 'Int?' }, function (c, p) {
+      return c.require('aggregate', 'project.aggregate')(p.projectId);
+    }, { aliases: ['汇总', '合计'] });
+
+    /* ========================= B. 窗口录入 ========================= */
+
+    cmd('win.entry', '录入一樘窗',
+      '{code?,qty?,W,H,sw?,sh?,top?,bot?,winId?}',
+      { code: 'Str?', qty: 'Int?', W: 'LengthExpr!', H: 'LengthExpr!', sw: 'LengthExpr?', sh: 'LengthExpr?', top: 'LengthExpr?', bot: 'LengthExpr?', winId: 'WinId?' },
+      function (c, p) {
+        var r = c.require('entry', 'win.entry')(p);
+        (r.warnings || []).forEach(function (w) { c.warn(w); });
+        return r;
+      },
+      { aliases: ['录入', '输入尺寸'], doc: '按框外尺寸录入，亮高由扇高反推；越界会自动钳制并在 warnings 里说明' });
+
+    cmd('win.update', '修改已录入窗', '{code: Str!, patch: Obj!}', { code: 'Str!', patch: 'Obj!' }, function (c, p) {
+      var r = c.require('updateEntry', 'win.update')(p.code, p.patch);
+      (r.warnings || []).forEach(function (w) { c.warn(w); });
+      return r;
+    }, { undo: '修改窗尺寸' });
+
+    cmd('win.save', '保存当前窗到项目', '{}', {}, function (c) {
+      return c.require('saveEntry', 'win.save')();
+    }, { aliases: ['保存', '入库'], undo: '保存一樘' });
+
+    cmd('win.list', '项目内窗清单', '{projectId?: Int}', { projectId: 'Int?' }, function (c, p) {
+      return c.require('items', 'win.list')(p.projectId);
+    }, { aliases: ['列表', '已录入'] });
+
+    cmd('win.delete', '删除已录入窗', '{code: Str!}', { code: 'Str!' }, function (c, p) {
+      return c.require('deleteEntry', 'win.delete')(p.code);
+    }, { undo: '删除一樘' });
+
+    cmd('win.dup', '复制一樘', '{code: Str!, qty?: Int}', { code: 'Str!', qty: 'Int?' }, function (c, p) {
+      return c.require('dupEntry', 'win.dup')(p.code, p.qty || 1);
+    }, { undo: '复制一樘' });
+
+    cmd('win.reset', '清空录入区', '{}', {}, function (c) {
+      return c.require('resetEntry', 'win.reset')();
+    }, { aliases: ['重置'] });
+
+    /* ========================= C. 窗型图库 ========================= */
+
+    cmd('library.categories', '图库分类', '{}', {}, function (c) {
+      return c.require('libraryCategories', 'library.categories')();
+    }, { aliases: ['分类', '四类'] });
+
+    cmd('library.list', '分类下窗型', '{category: Str!}', { category: 'Str!' }, function (c, p) {
+      return c.require('libraryList', 'library.list')(p.category);
+    }, { aliases: ['图库列表'] });
+
+    cmd('library.describe', '窗型拓扑说明', '{winId: WinId!}', { winId: 'WinId!' }, function (c, p) {
+      return c.require('libraryDescribe', 'library.describe')(p.winId);
+    }, { doc: '返回竖梃/横梃/开启扇拓扑与可编辑字段，导入前先看这个' });
+
+    cmd('library.import', '导入图库窗型', '{winId: WinId!}', { winId: 'WinId!' }, function (c, p) {
+      return c.require('importWin', 'library.import')(p.winId);
+    }, { aliases: ['选窗型', '调用图库'], undo: '导入窗型' });
+
+    cmd('library.search', '按描述搜窗型', '{query: Str!}', { query: 'Str!' }, function (c, p) {
+      return c.require('searchLibrary', 'library.search')(p.query);
+    }, { aliases: ['找窗型', '双扇', '上亮'], doc: '用自然语言找窗型，如「双扇带竖梃」「上亮内开内倒」' });
+
+    cmd('library.save', 'DIY 存为图库模板', '{category: Str!, name: Str!}', { category: 'Str!', name: 'Str!' }, function (c, p) {
+      return c.require('saveLibrary', 'library.save')(p.category, p.name);
+    }, { aliases: ['存模板', '另存'] });
+
+    /* ==================== D. 型材 / 工艺 / 公式 ==================== */
+
+    cmd('series.list', '型材系列清单', '{}', {}, function (c) {
+      return c.require('seriesList', 'series.list')();
+    }, { aliases: ['系列', '截面'] });
+
+    cmd('series.use', '切换型材系列', '{name: Str!}', { name: 'Str!' }, function (c, p) {
+      return c.require('useSeries', 'series.use')(p.name);
+    }, { undo: '切换系列' });
+
+    cmd('series.upsert', '新增或修改系列', '{name?,A,B,C,D,E}', { name: 'Str?', A: 'Num!', B: 'Num!', C: 'Num!', D: 'Num!', E: 'Num!' }, function (c, p) {
+      return c.require('upsertSeries', 'series.upsert')(p);
+    }, { undo: '改型材参数', doc: 'A=框小面 B=梃小面 C=扇小面 D=卡槽深度 E=搭接量' });
+
+    cmd('series.delete', '删除系列', '{name: Str!}', { name: 'Str!' }, function (c, p) {
+      return c.require('deleteSeries', 'series.delete')(p.name);
+    }, { undo: '删除系列' });
+
+    cmd('process.get', '工艺参数', '{}', {}, function (c) {
+      return c.require('process', 'process.get')();
+    }, { aliases: ['切割角', '锯缝'] });
+
+    cmd('process.set', '改工艺参数', '{patch: Obj!}', { patch: 'Obj!' }, function (c, p) {
+      return c.require('setProcess', 'process.set')(p.patch);
+    }, { undo: '改工艺参数' });
+
+    cmd('node.adjacency.list', '邻接端节点', '{}', {}, function (c) {
+      return c.require('adjacency', 'node.adjacency.list')();
+    }, { aliases: ['TK', 'TT', '邻接'] });
+
+    cmd('node.adjacency.set', '改邻接端算法', '{node: Enum:TK|TT|SK|ST!, expr: Str!}', { node: 'Enum:TK|TT|SK|ST!', expr: 'Str!' }, function (c, p) {
+      return c.require('setAdjacency', 'node.adjacency.set')(p.node, p.expr);
+    }, { undo: '改邻接节点', doc: '改完返回一条样例料实算长度，便于核对' });
+
+    cmd('formula.list', '下料公式清单', '{}', {}, function (c) {
+      return c.require('formulas', 'formula.list')();
+    }, { aliases: ['公式'] });
+
+    cmd('formula.test', '试算公式', '{part?: Str, expr: Str!}', { part: 'Str?', expr: 'Str!' }, function (c, p) {
+      return c.require('testFormula', 'formula.test')(p.expr, p.part);
+    }, { doc: '写入前先试算，语法错直接拒' });
+
+    cmd('formula.set', '写入公式', '{part: Str!, expr: Str!}', { part: 'Str!', expr: 'Str!' }, function (c, p) {
+      return c.require('setFormula', 'formula.set')(p.part, p.expr);
+    }, { undo: '改下料公式' });
+
+    cmd('formula.check', '公式核对（对应底部核对栏）',
+      '{code?: Str}', { code: 'Str?' }, function (c, p) {
+        return c.require('formulaCheck', 'formula.check')(p.code);
+      }, { aliases: ['核对', '公式栏'] });
+
+    /* =========================== E. DIY 绘图 =========================== */
+
+    cmd('sketch.state', '草稿几何', '{}', {}, function (c) {
+      return c.require('draftState', 'sketch.state')();
+    }, { aliases: ['当前图形'] });
+
+    cmd('sketch.frame.create', '建窗框',
+      '{shape: Enum:rect|poly|arc|semi|quarter!, W: LengthExpr!, H: LengthExpr!, pts?}',
+      { shape: 'Enum:rect|poly|arc|semi|quarter!', W: 'LengthExpr!', H: 'LengthExpr!', pts: 'Arr?' },
+      function (c, p) {
+        return c.require('frameCreate', 'sketch.frame.create')(p);
+      }, { undo: '新建窗框', doc: 'rect 生成 W×H 框；poly/arc 需给 pts（毫米坐标）' });
+
+    cmd('sketch.frame.delete', '删除窗框', '{frameId: Any!}', { frameId: 'Any!' }, function (c, p) {
+      return c.require('frameDelete', 'sketch.frame.delete')(p.frameId);
+    }, { undo: '删除窗框' });
+
+    cmd('sketch.vmullion', '加竖梃', '{x: LengthExpr!}', { x: 'LengthExpr!' }, function (c, p) {
+      return c.require('vmullion', 'sketch.vmullion')(p.x);
+    }, { aliases: ['竖中梃', '竖梃'], undo: '加竖梃', doc: '框→框通高竖梃，x 为距左框内边位置' });
+
+    cmd('sketch.hmullion', '加横梃', '{y: LengthExpr!, x0?: LengthExpr, x1?: LengthExpr}', { y: 'LengthExpr!', x0: 'LengthExpr?', x1: 'LengthExpr?' }, function (c, p) {
+      return c.require('hmullion', 'sketch.hmullion')(p);
+    }, { aliases: ['横中梃', '横梃'], undo: '加横梃', doc: '跨竖梃自动拆段；返回 segments 带左右邻接 K/T' });
+
+    cmd('sketch.segment.move', '移动梃', '{id: Str!, dx?: LengthExpr, dy?: LengthExpr}', { id: 'Str!', dx: 'LengthExpr?', dy: 'LengthExpr?' }, function (c, p) {
+      return c.require('moveSegment', 'sketch.segment.move')(p);
+    }, { undo: '移动梃' });
+
+    cmd('sketch.segment.delete', '删除梃', '{id: Str!}', { id: 'Str!' }, function (c, p) {
+      return c.require('deleteSegment', 'sketch.segment.delete')(p.id);
+    }, { undo: '删除梃' });
+
+    cmd('sketch.sash', '置为开启扇', '{cell?: Cell, region?: Arr, type: Enum:' + OPENTYPE + '!}',
+      { cell: 'Cell?', region: 'Arr?', type: 'Enum:' + OPENTYPE + '!' },
+      function (c, p) {
+        if (!p.cell && !p.region) throw new Error('cell 或 region 至少给一个');
+        return c.require('sash', 'sketch.sash')(p);
+      }, { aliases: ['开启扇', '内开内倒'], undo: '置开启扇' });
+
+    cmd('sketch.sash.type', '改开启方式', '{sashId: Str!, type: Enum:' + OPENTYPE + '!}',
+      { sashId: 'Str!', type: 'Enum:' + OPENTYPE + '!' },
+      function (c, p) {
+        return c.require('sashType', 'sketch.sash.type')(p.sashId, p.type);
+      }, { undo: '改开启方式' });
+
+    cmd('sketch.guide', '加辅助线', '{kind: Enum:line|arc!, pts: Arr!}', { kind: 'Enum:line|arc!', pts: 'Arr!' }, function (c, p) {
+      return c.require('guide', 'sketch.guide')(p);
+    }, { undo: '加辅助线' });
+
+    cmd('sketch.ortho', '正交开关', '{on: Bool!}', { on: 'Bool!' }, function (c, p) {
+      return c.require('ortho', 'sketch.ortho')(p.on);
+    }, { aliases: ['正交'] });
+
+    cmd('sketch.grid', '网格开关', '{on: Bool!, step?: Enum:1|10}', { on: 'Bool!', step: 'Enum:1|10?' }, function (c, p) {
+      return c.require('grid', 'sketch.grid')(p.on, p.step);
+    }, { aliases: ['网格'] });
+
+    cmd('sketch.undo', '撤销', '{}', {}, function (c) {
+      return c.require('undo', 'sketch.undo')();
+    }, { aliases: ['undo'] });
+
+    cmd('sketch.redo', '重做', '{}', {}, function (c) {
+      return c.require('redo', 'sketch.redo')();
+    }, { aliases: ['redo'] });
+
+    cmd('sketch.clear', '清空图形', '{}', {}, function (c) {
+      return c.require('clear', 'sketch.clear')();
+    }, { aliases: ['清除', '清空'], undo: '清空图形' });
+
+    cmd('sketch.topology.apply', '一键落型：按识别拓扑重建草稿',
+      '{W: LengthExpr!, H: LengthExpr!, v?: Arr, h?: Arr, open?: Arr, mirror?: Bool, shape?: Enum:rect|poly?, pts?: Arr, combo?: Obj}',
+      { W: 'LengthExpr!', H: 'LengthExpr!', v: 'Arr?', h: 'Arr?', open: 'Arr?', mirror: 'Bool?',
+        shape: 'Enum:rect|poly?', pts: 'Arr?', combo: 'Obj?' },
+      function (c, p) {
+        return c.require('applyTopology', 'sketch.topology.apply')(p);
+      }, {
+        undo: '一键落型',
+        doc: 'v=竖梃位置(mm 或 0~1 比值)；h=[{y,x0,x1}]；open=[[x0,y0,x1,y1,type]]；mirror 左右翻转。' +
+          'combo 表示转角组合窗：{kind:"corner", angle:90, at:[rx,ry], second:{W,H,open:[...]}}，' +
+          '识别到拼接处 90° 标识时写入，即两个窗框 90° 组角拼接。'
+      });
+
+    /* ========================== F. 标注与视图 ========================== */
+
+    cmd('dim.show', '标注显示', '{total?: Bool, bay?: Bool}', { total: 'Bool?', bay: 'Bool?' }, function (c, p) {
+      return c.require('dimShow', 'dim.show')(p);
+    }, { aliases: ['显示标注'] });
+
+    cmd('dim.set', '改标注数值', '{target: Enum:W|H|bayW|bayH!, index?: Int, value: LengthExpr!}',
+      { target: 'Enum:W|H|bayW|bayH!', index: 'Int?', value: 'LengthExpr!' },
+      function (c, p) {
+        return c.require('dimSet', 'dim.set')(p);
+      }, { undo: '改尺寸', doc: '改总宽总高会物理拉伸框体，中梃同步联动；返回 mullionsMoved' });
+
+    cmd('dim.list', '标注清单', '{}', {}, function (c) {
+      return c.require('dimList', 'dim.list')();
+    }, { aliases: ['标注'] });
+
+    cmd('dim.sagitta', '改拱高', '{index: Int!, value: LengthExpr!}', { index: 'Int!', value: 'LengthExpr!' }, function (c, p) {
+      return c.require('sagitta', 'dim.sagitta')(p.index, p.value);
+    }, { undo: '改拱高' });
+
+    cmd('dim.auto', '一键全标', '{}', {}, function (c) {
+      return c.require('dimAuto', 'dim.auto')();
+    }, { aliases: ['自动标注'] });
+
+    cmd('view.fit', '居中显示', '{}', {}, function (c) {
+      return c.require('viewFit', 'view.fit')();
+    }, { aliases: ['居中', '缩放至合适'] });
+
+    cmd('view.zoom', '缩放', '{factor: Num!, at?: Arr}', { factor: 'Num!', at: 'Arr?' }, function (c, p) {
+      return c.require('zoom', 'view.zoom')(p);
+    }, { aliases: ['放大', '缩小'] });
+
+    cmd('view.pan', '平移', '{dx: Num!, dy: Num!}', { dx: 'Num!', dy: 'Num!' }, function (c, p) {
+      return c.require('pan', 'view.pan')(p);
+    });
+
+    cmd('view.mode', '进出 DIY 专注模式', '{diy: Bool!}', { diy: 'Bool!' }, function (c, p) {
+      return c.require('mode', 'view.mode')(p.diy);
+    }, { aliases: ['DIY', '专注模式'] });
+
+    /* ============================ G. 算料报表 ============================ */
+
+    cmd('layout.get', '当前布局', '{}', {}, function (c) {
+      return c.require('layout', 'layout.get')();
+    }, { aliases: ['布局', '分格'] });
+
+    cmd('bill.compute', '算料', '{code?: Str, qty?: Int}', { code: 'Str?', qty: 'Int?' }, function (c, p) {
+      return c.require('bill', 'bill.compute')(p.code, p.qty);
+    }, { aliases: ['料单', '下料', '算一樘'] });
+
+    cmd('bill.detail', '下料明细（同长合并）', '{code?: Str, merge?: Bool}', { code: 'Str?', merge: 'Bool?' }, function (c, p) {
+      return c.require('billDetail', 'bill.detail')(p.code, p.merge !== false);
+    }, { aliases: ['明细', '下料单'] });
+
+    cmd('nesting.plan', '套料优化', '{projectId?: Int, stockLen?: Num, kerf?: Num}',
+      { projectId: 'Int?', stockLen: 'Num?', kerf: 'Num?' },
+      function (c, p) {
+        return c.require('nesting', 'nesting.plan')(p.projectId, p.stockLen, p.kerf);
+      }, { aliases: ['优化', '6米', '原料'], doc: '合计是套料占用的 6m 原料支数，不是切出来的件数' });
+
+    cmd('glass.set', '设玻璃配置', '{spec: Str!}', { spec: 'Str!' }, function (c, p) {
+      return c.require('setGlass', 'glass.set')(p.spec);
+    }, { aliases: ['玻璃'], undo: '改玻璃配置' });
+
+    cmd('hardware.set', '设五金品牌与类型', '{brand: Str!, type: Str!}', { brand: 'Str!', type: 'Str!' }, function (c, p) {
+      return c.require('setHardware', 'hardware.set')(p.brand, p.type);
+    }, { aliases: ['五金'], undo: '改五金' });
+
+    cmd('report.export', '导出报表', '{type: Enum:bill|opt|glass!, format?: Str}', { type: 'Enum:bill|opt|glass!', format: 'Str?' }, function (c, p) {
+      return c.require('exportReport', 'report.export')(p.type, p.format || 'csv');
+    }, { aliases: ['导出', 'CSV'] });
+
+    return hub;
+  }
+
+  return { register: register, OPENTYPE: OPENTYPE };
+});
+
+</script>
+<script>
+/* 浏览器 host（来源 engine/host-browser.js） */
+/* ============================================================================
+ * 系统窗设计算料软件 · 浏览器 host（host-browser.js）
+ * ----------------------------------------------------------------------------
+ * 把命令层接到原型页面的全局状态与函数上。
+ * 不新增任何业务逻辑：算料一律调用页面里的 computeBill / parseLayout /
+ * buildOptPlan / aggregateProject，保证「AI 算的」和「界面显示的」是同一个数。
+ *
+ * 加载顺序（放在原型页面 <\/script> 之前，或另起一个 <script> 在它后面）：
+ *   <script src="engine/command-core.js"><\/script>
+ *   <script src="engine/commands-window.js"><\/script>
+ *   <script src="engine/host-browser.js"><\/script>
+ *
+ * 之后即可用：
+ *   WinHub.execute('bill.compute', {})
+ * ==========================================================================*/
+(function (root) {
+  'use strict';
+
+  /* 页面全局（原型为普通 <script>，顶层 let/const 在全局词法环境，可直接引用） */
+  function P() {
+    // 惰性取，避免脚本先于页面加载时报错
+    return {
+      dim: dim, projects: projects, curProject: curProject, curWin: curWin,
+      draft: draft, profiles: profiles, formParams: formParams, view: view, hist: hist,
+      showTotal: showTotal, showBay: showBay, ortho: ortho, snapOn: snapOn, gridOn: gridOn,
+      LIB: (typeof libData !== 'undefined' ? libData : null),
+      LIBSIZE: (typeof WIN_SIZE !== 'undefined' ? WIN_SIZE : {})
+    };
+  }
+
+  /* 页面里用 const 声明的表（libData / WIN_SIZE / PROFILE_META 等）不会挂到 window，
+     必须按标识符直接取；这里统一包一层，取不到就退化为空，不炸整个命令层。 */
+  function LIBDATA() { return (typeof libData !== 'undefined') ? libData : null; }
+  function LIBDIS() { return (typeof libDisabled !== 'undefined') ? libDisabled : {}; }
+  function WINSIZE() { return (typeof WIN_SIZE !== 'undefined') ? WIN_SIZE : {}; }
+  function PMETA() { return (typeof PROFILE_META !== 'undefined') ? PROFILE_META : {}; }
+
+  function fn(name) {
+    // 页面里的函数声明会挂到 window 上，直接按名取
+    var f = root[name];
+    if (typeof f !== 'function') {
+      var e = new Error('页面缺少函数 ' + name + '，命令层无法工作');
+      e.code = 'PAGE_FN_MISSING';
+      throw e;
+    }
+    return f;
+  }
+
+  /* ------------------------------------------------------------ 快照/回滚 */
+
+  function snapshot() {
+    return JSON.parse(JSON.stringify({
+      dim: dim, projects: projects, curProject: curProject, curWin: curWin,
+      draft: draft, profiles: profiles, formParams: formParams
+    }));
+  }
+
+  function restore(s) {
+    if (!s) return false;
+    dim = s.dim;
+    projects = s.projects;
+    curProject = s.curProject;
+    curWin = s.curWin;
+    draft = s.draft;
+    profiles = s.profiles;
+    // formParams 是 const 数组，原地替换内容
+    if (Array.isArray(s.formParams)) {
+      formParams.length = 0;
+      s.formParams.forEach(function (x) { formParams.push(x); });
+    }
+    redrawAll();
+    return true;
+  }
+
+  function redrawAll() {
+    try { if (typeof drawCanvas === 'function') drawCanvas(); } catch (e) {}
+    try { if (typeof renderBill === 'function') renderBill(); } catch (e) {}
+    try { if (typeof renderProjectList === 'function') renderProjectList(); } catch (e) {}
+    try { if (typeof renderProjectSelect === 'function') renderProjectSelect(); } catch (e) {}
+    try { if (typeof renderFormulaBar === 'function') renderFormulaBar(); } catch (e) {}
+  }
+
+  /* -------------------------------------------------------------- 长度上下文 */
+
+  function lengthContext() {
+    return {
+      W: Number(dim.W) || 0,
+      H: Number(dim.H) || 0,
+      sw: Number(dim.sw) || 0,
+      sh: Number(dim.sh) || 0,
+      top: Number(dim.top) || 0,
+      bot: Number(dim.bot) || 0,
+      A: Number((profiles[0] || {}).frame) || 0,
+      B: Number((profiles[0] || {}).mullion) || 0,
+      C: Number((profiles[0] || {}).sash) || 0,
+      D: Number((profiles[0] || {}).groove) || 0,
+      E: Number((profiles[0] || {}).lap) || 0
+    };
+  }
+
+  /* ------------------------------------------------------------------ 读状态 */
+
+  function state() {
+    var it = (curWin && curWin.open) ? curWin : null;
+    return {
+      project: (projects[curProject] || {}).name || null,
+      projectId: curProject,
+      itemCount: ((projects[curProject] || {}).items || []).length,
+      winId: it ? it.id : null,
+      win: it ? ('#' + it.id + ' 内开窗') : null,
+      code: dim.code || '',
+      qty: Number(dim.qty) || 1,
+      W: Number(dim.W) || 0,
+      H: Number(dim.H) || 0,
+      sw: dim.sw === '' ? null : Number(dim.sw) || 0,
+      sh: dim.sh === '' ? null : Number(dim.sh) || 0,
+      top: Number(dim.top) || 0,
+      bot: Number(dim.bot) || 0,
+      series: (profiles[0] || {}).name || null,
+      mullions: { v: it ? it.v.length : 0, h: it ? it.h.length : 0 },
+      sash: it ? it.open.length : 0,
+      glassSpec: (document.getElementById('inpGlass') || {}).value || null,
+      hwBrand: (document.getElementById('selHwBrand') || {}).value || null,
+      toggles: {
+        grid: !!gridOn, ortho: !!ortho, snap: !!snapOn,
+        dimTotal: !!showTotal, dimBay: !!showBay
+      },
+      mode: draft.mode ? 'diy' : 'default'
+    };
+  }
+
+  function layout() {
+    return fn('currentLayout')();
+  }
+
+  function bill(code, qty) {
+    if (code) {
+      var items = (projects[curProject] || {}).items || [];
+      var hit = items.filter(function (i) { return i.code === code; })[0];
+      if (!hit) throw new Error('项目里没有窗编号 ' + code);
+      return { code: hit.code, W: hit.W, H: hit.H, qty: hit.qty, detail: hit.detail, glass: hit.glass };
+    }
+    var q = qty || Number(dim.qty) || 1;
+    var b = fn('computeBill')(fn('currentLayout')(), q);
+    return b;
+  }
+
+  function billDetail(code, merge) {
+    var b = bill(code);
+    var detail = b.detail || [];
+    if (merge === false) return detail;
+    var map = {};
+    detail.forEach(function (d) {
+      var k = d.code + '|' + d.orient + '|' + d.len;
+      if (map[k]) map[k].qty += d.qty;
+      else map[k] = { code: d.code, name: d.name, orient: d.orient, len: d.len, qty: d.qty };
+    });
+    return Object.keys(map).map(function (k) { return map[k]; });
+  }
+
+  function items(projectId) {
+    var idx = (projectId === undefined || projectId === null) ? curProject : projectId;
+    var p = projects[idx];
+    if (!p) throw new Error('没有这个项目：' + idx);
+    return p.items.map(function (it) {
+      return {
+        code: it.code, winName: it.winName, winId: it.winId || null,
+        W: it.W, H: it.H, qty: it.qty,
+        sw: it.sw, sh: it.sh, top: it.top, bot: it.bot
+      };
+    });
+  }
+
+  function aggregate(projectId) {
+    var idx = (projectId === undefined || projectId === null) ? curProject : projectId;
+    if (!projects[idx]) throw new Error('没有这个项目：' + idx);
+    return fn('aggregateProject')(idx);
+  }
+
+  /* --------------------------------------------------------------- 项目/录入 */
+
+  function projectsList() {
+    return projects.map(function (p, i) {
+      return { id: i, name: p.name, itemCount: (p.items || []).length, current: i === curProject };
+    });
+  }
+
+  function createProject(name) {
+    if (!name) throw new Error('项目名不能为空');
+    projects.push({ name: String(name), items: [] });
+    curProject = projects.length - 1;
+    redrawAll();
+    return { id: curProject, name: name };
+  }
+
+  function selectProject(id) {
+    if (!projects[id]) throw new Error('没有这个项目：' + id);
+    curProject = id;
+    redrawAll();
+    return { id: id, name: projects[id].name, itemCount: projects[id].items.length };
+  }
+
+  function deleteProject(id) {
+    if (!projects[id]) throw new Error('没有这个项目：' + id);
+    if (projects.length <= 1) throw new Error('至少保留一个项目');
+    var name = projects[id].name;
+    projects.splice(id, 1);
+    if (curProject >= projects.length) curProject = projects.length - 1;
+    redrawAll();
+    return { ok: true, deleted: name, current: curProject };
+  }
+
+  function setInputValue(id, v) {
+    var el = document.getElementById(id);
+    if (el && v !== undefined && v !== null && v !== '') el.value = v;
+  }
+
+  /** 录入一樘：写输入框 → 读回 dim → 反算亮高 → 重画 */
+  function entry(p) {
+    if (p.code !== undefined) { dim.code = p.code; setInputValue('inpCode', p.code); }
+    if (p.qty !== undefined) { dim.qty = p.qty; setInputValue('inpQty', p.qty); }
+    if (p.winId) importWin(p.winId);
+    else if (!curWin) {
+      // 空画布（AI 只给宽高/扇宽，未指定窗型）时，默认落「整高单扇·侧固定」简化拓扑，
+      // 否则 currentLayout 走 draft 分支，算不出扇料与玻璃。后续再按传入宽高覆盖。
+      importWin(14);
+    }
+
+    dim.W = p.W; setInputValue('inpW', p.W);
+    dim.H = p.H; setInputValue('inpH', p.H);
+    if (p.sw !== undefined) { dim.sw = p.sw; setInputValue('inpSW', p.sw); }
+    if (p.sh !== undefined) { dim.sh = p.sh; setInputValue('inpH2', p.sh); }
+    if (p.top !== undefined) { dim.top = p.top; setInputValue('inpTop', p.top); }
+    if (p.bot !== undefined) { dim.bot = p.bot; setInputValue('inpBot', p.bot); }
+
+    // 用页面自己的反算与钳制，不另写一套
+    fn('calcBays')();
+    redrawAll();
+    try { fn('fitWindowView')(); } catch (e) {}
+    var w = (typeof bayWarning !== 'undefined' && bayWarning) ? [bayWarning] : [];
+    return {
+      code: dim.code || '',
+      winId: curWin ? curWin.id : null,
+      W: Number(dim.W), H: Number(dim.H),
+      sw: dim.sw === '' ? null : Number(dim.sw),
+      sh: dim.sh === '' ? null : Number(dim.sh),
+      top: Number(dim.top) || 0, bot: Number(dim.bot) || 0,
+      qty: Number(dim.qty) || 1,
+      warnings: w
+    };
+  }
+
+  function updateEntry(code, patch) {
+    var items = (projects[curProject] || {}).items || [];
+    var hit = items.filter(function (i) { return i.code === code; })[0];
+    if (!hit) throw new Error('项目里没有窗编号 ' + code);
+    Object.keys(patch).forEach(function (k) {
+      if (['W', 'H', 'qty', 'sw', 'sh', 'top', 'bot'].indexOf(k) < 0) throw new Error('不可修改字段 ' + k);
+      hit[k] = patch[k];
+    });
+    // 重算这一樘的料单
+    var snapshotWin = curWin, snapshotDim = Object.assign({}, dim);
+    try {
+      if (hit.win) curWin = hit.win;
+      else if (hit.winId) curWin = fn('findLibWin')(hit.winId);
+      dim.W = hit.W; dim.H = hit.H; dim.sw = hit.sw; dim.sh = hit.sh;
+      dim.top = hit.top; dim.bot = hit.bot;
+      var b = fn('computeBill')(fn('currentLayout')(), hit.qty || 1);
+      hit.detail = b.detail.map(function (d) { return Object.assign({}, d); });
+      hit.glass = b.glass.map(function (g) { return Object.assign({}, g); });
+    } finally {
+      curWin = snapshotWin; dim = snapshotDim;
+    }
+    redrawAll();
+    return { code: code, patch: patch, warnings: [] };
+  }
+
+  function saveEntry() {
+    var before = (((projects[curProject] || {}).items) || []).length;
+    fn('saveDim')();
+    var after = (((projects[curProject] || {}).items) || []).length;
+    if (after === before) throw new Error('保存失败：请先录入框宽、框高');
+    var it = projects[curProject].items[after - 1];
+    return {
+      code: it.code, winName: it.winName, qty: it.qty,
+      detailCount: (it.detail || []).length,
+      glassCount: (it.glass || []).length
+    };
+  }
+
+  function deleteEntry(code) {
+    var items = (projects[curProject] || {}).items || [];
+    var i = items.map(function (x) { return x.code; }).indexOf(code);
+    if (i < 0) throw new Error('项目里没有窗编号 ' + code);
+    items.splice(i, 1);
+    redrawAll();
+    return { ok: true, code: code };
+  }
+
+  function dupEntry(code, qty) {
+    var items = (projects[curProject] || {}).items || [];
+    var src = items.filter(function (i) { return i.code === code; })[0];
+    if (!src) throw new Error('项目里没有窗编号 ' + code);
+    var copy = JSON.parse(JSON.stringify(src));
+    copy.code = code + '-' + (items.length + 1);
+    copy.qty = qty || src.qty;
+    items.push(copy);
+    redrawAll();
+    return { code: copy.code, from: code, qty: copy.qty };
+  }
+
+  function resetEntry() {
+    fn('resetInputs')();
+    return { ok: true };
+  }
+
+  /* ----------------------------------------------------------------- 图库 */
+
+  function libraryCategories() {
+    if (!LIBDATA()) throw new Error('页面未暴露 libData');
+    return Object.keys(LIBDATA()).map(function (name) {
+      return { name: name, enabled: !LIBDIS() || !LIBDIS()[name], count: (LIBDATA()[name] || []).length };
+    });
+  }
+
+  function libraryList(category) {
+    var arr = LIBDATA()[category];
+    if (!arr) throw new Error('没有这个分类：' + category);
+    return arr.map(function (it) {
+      var b = fn('baysOf')(it);
+      return { winId: it.id, ratio: it.ratio, bays: b, sashCount: it.open.length, mirror: !!it.mirror };
+    });
+  }
+
+  function findWinAnywhere(winId) {
+    var hit = null;
+    Object.keys(LIBDATA()).forEach(function (cat) {
+      if (hit) return;
+      (LIBDATA()[cat] || []).forEach(function (it) { if (it.id === winId) hit = it; });
+    });
+    return hit;
+  }
+
+  function libraryDescribe(winId) {
+    var it = findWinAnywhere(winId);
+    if (!it) throw new Error('图库里没有窗型 ' + winId);
+    var shp = fn('shapeOf')(it);
+    var bays = fn('baysOf')(it);
+    var fullNoH = shp.fullSash && !shp.hasH;
+    return {
+      winId: it.id,
+      ratio: it.ratio,
+      v: it.v.slice(),
+      h: it.h.map(function (s) { return s.slice(); }),
+      open: it.open.map(function (c) { return c.slice(); }),
+      bays: bays,
+      shape: shp,
+      editableFields: fullNoH ? ['W', 'H'] : ['W', 'H', 'sw', 'sh'].concat(bays.top ? ['top'] : [], bays.bot ? ['bot'] : []),
+      note: fullNoH ? '整高单扇无横梃：扇高锁定为窗高，亮高不可填' : ''
+    };
+  }
+
+  function importWin(winId) {
+    var it = findWinAnywhere(winId);
+    if (!it) throw new Error('图库里没有窗型 ' + winId);
+    if (LIBDIS() && LIBDIS()[winTypeCategory(winId)]) {
+      throw new Error('该分类为二期功能，暂未开放');
+    }
+    try { if (draft.mode && typeof exitDiyMode === 'function') exitDiyMode(); } catch (e) {}
+    curWin = it;
+    var sz = (WINSIZE() || {})[it.id];
+    if (sz) {
+      dim.W = sz[0]; dim.H = sz[1];
+      setInputValue('inpW', sz[0]); setInputValue('inpH', sz[1]);
+    }
+    var o0 = it.open[0] || [0, 1, 0, 1];
+    var bays = fn('baysOf')(it);
+    var defSW = Math.round((o0[1] - o0[0]) * dim.W);
+    var defTop = bays.top ? Math.round(o0[2] * dim.H) : 0;
+    var defBot = bays.bot ? Math.round((1 - o0[3]) * dim.H) : 0;
+    var defSH = Math.max(0, Math.round(dim.H - defTop - defBot));
+    dim.sw = defSW; dim.sh = defSH; dim.top = defTop; dim.bot = defBot;
+    setInputValue('inpSW', defSW); setInputValue('inpH2', defSH);
+    setInputValue('inpTop', defTop); setInputValue('inpBot', defBot);
+    try { fn('syncFieldState')(); } catch (e) {}
+    redrawAll();
+    return {
+      winId: it.id, defaultSw: defSW, defaultSh: defSH, top: defTop, bot: defBot,
+      editableFields: libraryDescribe(it.id).editableFields
+    };
+  }
+
+  function winTypeCategory(winId) {
+    var found = '内开窗';
+    Object.keys(LIBDATA()).forEach(function (cat) {
+      if ((LIBDATA()[cat] || []).some(function (x) { return x.id === winId; })) found = cat;
+    });
+    return found;
+  }
+
+  /** 按中文描述找窗型：拆词 → 逐条比对特征 → 打分 */
+  function searchLibrary(query) {
+    if (!query) throw new Error('query 不能为空');
+    var q = String(query);
+    var tokens = q.split(/[\s,，、+和带的有]+/).filter(Boolean);
+    var want = {
+      nSash: null, hasV: null, hasH: null, top: null, bot: null, full: null, mirror: null
+    };
+    tokens.forEach(function (t) {
+      if (/单扇|一扇/.test(t)) want.nSash = 1;
+      if (/双扇|两扇|对开/.test(t)) want.nSash = 2;
+      if (/三扇/.test(t)) want.nSash = 3;
+      if (/四扇/.test(t)) want.nSash = 4;
+      if (/竖梃|竖中梃/.test(t)) want.hasV = true;
+      if (/横梃|横中梃|分格/.test(t)) want.hasH = true;
+      if (/上亮/.test(t)) want.top = true;
+      if (/下亮/.test(t)) want.bot = true;
+      if (/整高|通高/.test(t)) want.full = true;
+      if (/镜像|反/.test(t)) want.mirror = true;
+    });
+    var out = [];
+    Object.keys(LIBDATA()).forEach(function (cat) {
+      if (LIBDIS() && LIBDIS()[cat]) return;
+      (LIBDATA()[cat] || []).forEach(function (it) {
+        var shp = fn('shapeOf')(it), b = fn('baysOf')(it);
+        var ok = true, score = 0;
+        if (want.nSash !== null) { if (it.open.length !== want.nSash) ok = false; else score += 3; }
+        if (want.hasV !== null) { if ((it.v.length > 0) !== want.hasV) ok = false; else score += 2; }
+        if (want.hasH !== null) { if ((it.h.length > 0) !== want.hasH) ok = false; else score += 2; }
+        if (want.top !== null) { if (!!b.top !== want.top) ok = false; else score += 2; }
+        if (want.bot !== null) { if (!!b.bot !== want.bot) ok = false; else score += 2; }
+        if (want.full !== null) { if (!!shp.fullSash !== want.full) ok = false; else score += 1; }
+        if (want.mirror !== null) { if (!!it.mirror !== want.mirror) ok = false; else score += 1; }
+        if (ok && score > 0) {
+          out.push({
+            winId: it.id, category: cat, score: score,
+            why: it.open.length + '扇' + (it.v.length ? '·竖梃' : '') + (it.h.length ? '·横梃' : '') +
+                 (b.top ? '·上亮' : '') + (b.bot ? '·下亮' : '')
+          });
+        }
+      });
+    });
+    out.sort(function (a, b) { return b.score - a.score || a.winId - b.winId; });
+    if (!out.length) return { total: 0, matches: [], hint: '没有匹配窗型；可先用 library.list 看某分类下全部窗型' };
+    return { total: out.length, matches: out.slice(0, 12) };
+  }
+
+  function saveLibrary(category, name) {
+    if (!draft.mode) throw new Error('只有 DIY 绘制状态下才能另存模板');
+    if (!category) throw new Error('category 不能为空');
+    fn('saveDraftToLibrary')(category, name);
+    return { ok: true, category: category, name: name };
+  }
+
+  /* ------------------------------------------------------- 型材 / 工艺 / 公式 */
+
+  function seriesList() {
+    return profiles.map(function (p, i) {
+      return { name: p.name, A: p.frame, B: p.mullion, C: p.sash, D: p.groove, E: p.lap, current: i === 0 };
+    });
+  }
+
+  function useSeries(name) {
+    var i = profiles.map(function (p) { return p.name; }).indexOf(name);
+    if (i < 0) throw new Error('没有这个系列：' + name);
+    if (i > 0) { profiles.unshift(profiles.splice(i, 1)[0]); }
+    redrawAll();
+    return { name: name, current: true };
+  }
+
+  function upsertSeries(p) {
+    var hit = profiles.filter(function (x) { return x.name === p.name; })[0];
+    var data = { name: p.name || ('系列' + (profiles.length + 1)), frame: p.A, mullion: p.B, sash: p.C, groove: p.D, lap: p.E };
+    if (hit) Object.assign(hit, data);
+    else profiles.push(data);
+    redrawAll();
+    return { name: data.name, created: !hit };
+  }
+
+  function deleteSeries(name) {
+    var i = profiles.map(function (x) { return x.name; }).indexOf(name);
+    if (i < 0) throw new Error('没有这个系列：' + name);
+    if (profiles.length <= 1) throw new Error('至少保留一个系列');
+    profiles.splice(i, 1);
+    redrawAll();
+    return { ok: true, deleted: name };
+  }
+
+  function process() {
+    var out = {};
+    formParams.forEach(function (p) { out[p.k] = p.val; });
+    return out;
+  }
+
+  function setProcess(patch) {
+    var unknown = Object.keys(patch).filter(function (k) {
+      return !formParams.some(function (p) { return p.k === k; });
+    });
+    if (unknown.length) throw new Error('未知工艺参数 ' + unknown.join(',') + '（可用：' + formParams.map(function (p) { return p.k; }).join(',') + '）');
+    formParams.forEach(function (p) { if (patch[p.k] !== undefined) p.val = patch[p.k]; });
+    redrawAll();
+    return process();
+  }
+
+  function adjacency() {
+    if (typeof ADJ_NODES === 'undefined') throw new Error('页面未暴露 ADJ_NODES');
+    return ADJ_NODES.map(function (n) { return { node: n.node, expr: n.expr }; });
+  }
+
+  function setAdjacency(node, expr) {
+    if (typeof ADJ_NODES === 'undefined') throw new Error('页面未暴露 ADJ_NODES');
+    var hit = ADJ_NODES.filter(function (n) { return n.node === node; })[0];
+    if (!hit) throw new Error('没有这个节点：' + node);
+    var probe = testFormula(expr, 'mullion');
+    hit.expr = expr;
+    redrawAll();
+    return { node: node, expr: expr, sampleLen: probe.len };
+  }
+
+  function formulas() {
+    if (typeof FORMULAS === 'undefined') {
+      return { note: '页面未暴露 FORMULAS；公式区仍可直接编辑', parts: [] };
+    }
+    return FORMULAS.map(function (f) {
+      return { part: f.label, expr: f.expr, ins: f.ins, note: f.note };
+    });
+  }
+
+  /** 试算：把 expr 丢进表达式求值器，带当前截面与工艺参数 */
+  function testFormula(expr, part) {
+    var lc = lengthContext();
+    var scope = Object.assign({}, lc, {
+      TK: lc.A - lc.D, TT: lc.B / 2 - lc.D,
+      SK: lc.A - lc.E, ST: lc.B / 2 - lc.E,
+      W: lc.W || 1200, H: lc.H || 1500
+    });
+    var val = root.CmdCore.evalLength(expr, scope);
+    if (!(val > 0)) throw new Error('试算结果不是正数：' + val);
+    return { part: part || null, expr: expr, len: Math.round(val), scope: { W: scope.W, H: scope.H, TK: scope.TK, TT: scope.TT, SK: scope.SK, ST: scope.ST } };
+  }
+
+  function setFormula(part, expr) {
+    if (typeof FORMULAS === 'undefined') throw new Error('页面未暴露 FORMULAS，无法写入公式');
+    var hit = FORMULAS.filter(function (f) { return f.label === part; })[0];
+    if (!hit) throw new Error('没有这个公式段：' + part + '（可用：' + FORMULAS.map(function (f) { return f.label; }).join('、') + '）');
+    var probe = testFormula(expr, part);   // 先试算，语法错就在这里挡住
+    hit.expr = expr;
+    redrawAll();
+    return { part: part, expr: expr, sampleLen: probe.len };
+  }
+
+  function formulaCheck(code) {
+    var b = bill(code);
+    var lc = lengthContext();
+    return (b.detail || []).map(function (d) {
+      return {
+        code: d.code, name: d.name, orient: d.orient, len: d.len, qty: d.qty,
+        nodes: { TK: lc.A - lc.D, TT: lc.B / 2 - lc.D, SK: lc.A - lc.E, ST: lc.B / 2 - lc.E }
+      };
+    });
+  }
+
+  /* ------------------------------------------------------------- DIY 绘图 */
+
+  function draftState() {
+    return {
+      mode: draft.mode, tool: draft.tool,
+      mm: { W: draft.mm.W, H: draft.mm.H },
+      frame: draft.frame, frames: draft.frames,
+      v: draft.v.map(function (p) { return { id: p.id || null, x: p.x }; }),
+      h: draft.h.map(function (s) { return { id: s.id || null, y: s.y, x0: s.x0, x1: s.x1 }; }),
+      open: draft.open.map(function (o, i) { return { id: 'A' + (i + 1), x0: o.x0, x1: o.x1, y0: o.y0, y1: o.y1, type: o.type }; }),
+      guides: draft.guides.length,
+      openType: draft.openType,
+      combo: draft.combo || null
+    };
+  }
+
+  function ensureDraft() {
+    if (!draft.mode) fn('enterDiyMode')();
+  }
+
+  function frameCreate(p) {
+    ensureDraft();
+    draft.mm.W = Math.round(p.W);
+    draft.mm.H = Math.round(p.H);
+    if (p.shape === 'rect') {
+      draft.frame = null;             // 满工作区矩形框，与页面默认画框一致
+      draft.frames = [];
+      draft.v = []; draft.h = []; draft.open = []; draft.guides = [];
+    } else {
+      if (!Array.isArray(p.pts) || p.pts.length < 3) throw new Error(p.shape + ' 需要给 pts（毫米坐标，至少 3 点）');
+      var frame = fn('polyFrameFromPts')(p.pts.map(function (pt) {
+        return { x: pt[0] / draft.mm.W, y: pt[1] / draft.mm.H };
+      }));
+      if (!frame) throw new Error('多边形成形失败，请检查 pts');
+      draft.frames = draft.frames || [];
+      draft.frames.push(frame);
+      draft.frame = frame;
+    }
+    if (typeof pushHist === 'function') pushHist();
+    fn('renderDraft')();
+    return { frameId: 'F' + ((draft.frames || []).length), W: draft.mm.W, H: draft.mm.H, shape: p.shape };
+  }
+
+  function frameDelete(frameId) {
+    if (!draft.frames || !draft.frames.length) throw new Error('没有可删除的异形框');
+    var idx = parseInt(String(frameId).replace(/^F/, ''), 10) - 1;
+    if (!(idx >= 0 && idx < draft.frames.length)) throw new Error('没有这个框：' + frameId);
+    draft.frames.splice(idx, 1);
+    draft.frame = draft.frames[draft.frames.length - 1] || null;
+    if (typeof pushHist === 'function') pushHist();
+    fn('renderDraft')();
+    return { ok: true, frames: draft.frames.length };
+  }
+
+  function vmullion(x) {
+    ensureDraft();
+    var r = x / draft.mm.W;
+    if (!(r > 0.02 && r < 0.98)) throw new Error('竖梃位置必须在框内（距左框 ' + Math.round(draft.mm.W * 0.02) + '~' + Math.round(draft.mm.W * 0.98) + 'mm）');
+    var id = 'V' + (draft.v.length + 1);
+    draft.v.push({ x: r, y0: 0, y1: 1, id: id });
+    if (typeof pushHist === 'function') pushHist();
+    fn('renderDraft')();
+    var xs = [0].concat(draft.v.map(function (p) { return p.x; }).sort(function (a, b) { return a - b; }), [1]);
+    var bays = [];
+    for (var i = 0; i < xs.length - 1; i++) bays.push([Math.round(xs[i] * draft.mm.W), Math.round(xs[i + 1] * draft.mm.W)]);
+    return { id: id, x: Math.round(r * draft.mm.W), affectedBays: bays };
+  }
+
+  function hmullion(p) {
+    ensureDraft();
+    var y = p.y / draft.mm.H;
+    if (!(y > 0.02 && y < 0.98)) throw new Error('横梃位置必须在框内');
+    var x0 = (p.x0 === undefined) ? 0 : p.x0 / draft.mm.W;
+    var x1 = (p.x1 === undefined) ? 1 : p.x1 / draft.mm.W;
+    if (!(x1 > x0)) throw new Error('x1 必须大于 x0');
+    var id = 'H' + (draft.h.length + 1);
+    draft.h.push({ y: y, x0: x0, x1: x1, id: id });
+    // 按跨越的竖梃拆段，给出每段左右邻接 K/T
+    var cuts = [x0].concat(draft.v.map(function (v) { return v.x; }).filter(function (vx) { return vx > x0 + 0.001 && vx < x1 - 0.001; }).sort(function (a, b) { return a - b; }), [x1]);
+    var segs = [];
+    for (var i = 0; i < cuts.length - 1; i++) {
+      segs.push({
+        x0: Math.round(cuts[i] * draft.mm.W), x1: Math.round(cuts[i + 1] * draft.mm.W),
+        adjL: cuts[i] <= 0.02 ? 'K' : 'T',
+        adjR: cuts[i + 1] >= 0.98 ? 'K' : 'T'
+      });
+    }
+    if (typeof pushHist === 'function') pushHist();
+    fn('renderDraft')();
+    return { id: id, y: Math.round(y * draft.mm.H), segments: segs };
+  }
+
+  function findSeg(id) {
+    var which = String(id)[0].toUpperCase();
+    var i = parseInt(String(id).slice(1), 10) - 1;
+    if (which === 'V') return { arr: draft.v, i: i, kind: 'v' };
+    if (which === 'H') return { arr: draft.h, i: i, kind: 'h' };
+    throw new Error('构件 id 必须是 V1/H1 这种形式：' + id);
+  }
+
+  function moveSegment(p) {
+    var f = findSeg(p.id);
+    if (!f.arr[f.i]) throw new Error('没有这个构件：' + p.id);
+    if (f.kind === 'v') {
+      if (p.dx === undefined) throw new Error('竖梃只能给 dx');
+      f.arr[f.i].x = Math.min(0.98, Math.max(0.02, f.arr[f.i].x + p.dx / draft.mm.W));
+    } else {
+      if (p.dy === undefined) throw new Error('横梃只能给 dy');
+      f.arr[f.i].y = Math.min(0.98, Math.max(0.02, f.arr[f.i].y + p.dy / draft.mm.H));
+    }
+    if (typeof pushHist === 'function') pushHist();
+    fn('renderDraft')();
+    var o = f.arr[f.i];
+    return { id: p.id, pos: f.kind === 'v' ? Math.round(o.x * draft.mm.W) : Math.round(o.y * draft.mm.H) };
+  }
+
+  function deleteSegment(id) {
+    var f = findSeg(id);
+    if (!f.arr[f.i]) throw new Error('没有这个构件：' + id);
+    f.arr.splice(f.i, 1);
+    if (typeof pushHist === 'function') pushHist();
+    fn('renderDraft')();
+    return { ok: true, remaining: f.arr.length };
+  }
+
+  function sash(p) {
+    ensureDraft();
+    var cell = p.cell || p.region;
+    if (!Array.isArray(cell) || cell.length !== 4) throw new Error('cell 必须是 [x0,y0,x1,y1]（0~1 归一）');
+    var o = { x0: cell[0], x1: cell[2], y0: cell[1], y1: cell[3], type: p.type };
+    draft.open.push(o);
+    draft.openType = p.type;
+    if (typeof pushHist === 'function') pushHist();
+    fn('renderDraft')();
+    var right = (o.x0 + o.x1) / 2 > 0.5;
+    return {
+      sashId: 'A' + draft.open.length,
+      dir: (/tilt/.test(p.type) ? (right ? '右开内倒' : '左开内倒') : (right ? '右平开' : '左平开')),
+      hwType: /tilt/.test(p.type) ? '内开内倒五金' : '平开五金',
+      type: p.type
+    };
+  }
+
+  function sashType(sashId, type) {
+    var i = parseInt(String(sashId).replace(/^A/, ''), 10) - 1;
+    if (!draft.open[i]) throw new Error('没有这个开启扇：' + sashId);
+    draft.open[i].type = type;
+    draft.openType = type;
+    if (typeof pushHist === 'function') pushHist();
+    fn('renderDraft')();
+    return { sashId: sashId, type: type };
+  }
+
+  function guide(p) {
+    ensureDraft();
+    if (!Array.isArray(p.pts) || p.pts.length < 2) throw new Error('pts 至少 2 点');
+    var g = { x0: p.pts[0][0], y0: p.pts[0][1], x1: p.pts[1][0], y1: p.pts[1][1], kind: p.kind };
+    draft.guides.push(g);
+    fn('renderDraft')();
+    return { id: 'G' + draft.guides.length };
+  }
+
+  function setButtonState(which, on) {
+    var sel = '[data-tog="' + which + '"]';
+    document.querySelectorAll(sel).forEach(function (b) { b.classList.toggle('active', on); });
+  }
+
+  function orthoSet(on) {
+    ortho = !!on;
+    setButtonState('ortho', ortho);
+    fn('drawCanvas')();
+    return { ortho: ortho };
+  }
+
+  function gridSet(on, step) {
+    gridOn = !!on;
+    var btn = document.querySelector('[data-act="网格开关"]');
+    if (btn) btn.classList.toggle('active', gridOn);
+    fn('drawCanvas')();
+    return { grid: gridOn, step: step ? Number(step) : (typeof gridCellMm === 'function' ? gridCellMm() : 10) };
+  }
+
+  function undo() {
+    if (!draft.mode) throw new Error('撤销目前只在 DIY 绘制状态下有效');
+    fn('undoDraft')();
+    return { ok: true, idx: (typeof hist !== 'undefined' ? hist.idx : null) };
+  }
+
+  function redo() {
+    if (!draft.mode) throw new Error('重做目前只在 DIY 绘制状态下有效');
+    fn('redoDraft')();
+    return { ok: true, idx: (typeof hist !== 'undefined' ? hist.idx : null) };
+  }
+
+  function clearAll() {
+    fn('clearDrawing')();
+    return { ok: true };
+  }
+
+  // 左右翻转开启扇：x 坐标镜像 + 左/右开向互换
+  function mirrorOpen(o) {
+    var x0 = o.x0, x1 = o.x1;
+    o.x0 = 1 - x1; o.x1 = 1 - x0;
+    var swap = { 'left-casement': 'right-casement', 'right-casement': 'left-casement',
+      'left-tilt': 'right-tilt', 'right-tilt': 'left-tilt' };
+    if (swap[o.type]) o.type = swap[o.type];
+  }
+
+  // 0~1 比值或毫米位置归一化
+  function toRatio(v, mm) {
+    var n = Number(v);
+    if (!isFinite(n)) throw new Error('位置不是数值：' + v);
+    return n <= 1 ? n : n / mm;
+  }
+
+  /**
+   * 一键落型：按识别到的拓扑重建草稿。
+   * p: { W, H, v:[], h:[{y,x0,x1}], open:[[x0,y0,x1,y1,type]], mirror, shape, pts,
+   *      combo:{ kind:'corner', angle:90, at:[rx,ry], second:{W,H,open:[]} } }
+   * combo 即 90° 转角组合窗：识别到拼接处 90° 标识 ⇒ 两框 90° 组角拼接。
+   */
+  function applyTopology(p) {
+    ensureDraft();
+    fn('clearDrawing')();
+    draft.mode = true;
+    draft.mm.W = Math.round(p.W);
+    draft.mm.H = Math.round(p.H);
+    var W = draft.mm.W, H = draft.mm.H;
+
+    if (p.shape === 'poly' && Array.isArray(p.pts) && p.pts.length >= 3) {
+      var frame = fn('polyFrameFromPts')(p.pts.map(function (pt) {
+        return { x: Number(pt[0]) / W, y: Number(pt[1]) / H };
+      }));
+      if (frame) { draft.frames = [frame]; draft.frame = frame; }
+    }
+
+    (p.v || []).forEach(function (x) {
+      var r = toRatio(x, W);
+      draft.v.push({ x: r, y0: 0, y1: 1, id: 'V' + (draft.v.length + 1) });
+    });
+
+    (p.h || []).forEach(function (s) {
+      var o = Array.isArray(s) ? { y: s[0], x0: s[1], x1: s[2] } : s;
+      var ry = toRatio(o.y, H);
+      var x0 = o.x0 === undefined ? 0 : toRatio(o.x0, W);
+      var x1 = o.x1 === undefined ? 1 : toRatio(o.x1, W);
+      draft.h.push({ y: ry, x0: x0, x1: x1, id: 'H' + (draft.h.length + 1) });
+    });
+
+    (p.open || []).forEach(function (o) {
+      var cell = Array.isArray(o) ? { x0: o[0], y0: o[1], x1: o[2], y1: o[3], type: o[4] } : o;
+      var open = {
+        x0: Number(cell.x0), x1: Number(cell.x1), y0: Number(cell.y0), y1: Number(cell.y1),
+        type: cell.type || draft.openType
+      };
+      if (p.mirror) mirrorOpen(open);
+      draft.open.push(open);
+    });
+
+    if (p.combo && p.combo.kind === 'corner') {
+      draft.combo = {
+        angle: Number(p.combo.angle) || 90,
+        at: Array.isArray(p.combo.at) ? p.combo.at : [0, 0],
+        second: p.combo.second || null
+      };
+    } else {
+      draft.combo = null;
+    }
+
+    if (typeof pushHist === 'function') pushHist();
+    fn('renderDraft')();
+    return {
+      ok: true,
+      v: draft.v.length, h: draft.h.length, open: draft.open.length,
+      combo: draft.combo || null
+    };
+  }
+
+  /* ---------------------------------------------------------------- 标注 */
+
+  function dimShow(p) {
+    if (p.total !== undefined) { showTotal = !!p.total; setButtonState('total', showTotal); }
+    if (p.bay !== undefined) { showBay = !!p.bay; setButtonState('bay', showBay); }
+    fn('drawCanvas')();
+    return { total: !!showTotal, bay: !!showBay };
+  }
+
+  function dimSet(p) {
+    if (draft.mode) {
+      // DIY 状态：走页面自己的拉伸逻辑，框体真的会动
+      fn('applyDraftDim')(p.target === 'W' || p.target === 'H' ? 'total' : 'bay',
+        (p.target === 'W' || p.target === 'H') ? p.target : 'W', p.value);
+      fn('renderDraft')();
+      return { ok: true, mode: 'diy', target: p.target, value: p.value };
+    }
+    var before = { W: Number(dim.W), H: Number(dim.H) };
+    var moved = 0;
+    if (p.target === 'W') { dim.W = p.value; setInputValue('inpW', p.value); }
+    else if (p.target === 'H') { dim.H = p.value; setInputValue('inpH', p.value); }
+    else throw new Error('非 DIY 状态下只能改 W / H（分格尺寸请改扇宽扇高）');
+    // 中梃位置按比例，改总尺寸即联动
+    if (curWin && curWin.v && curWin.v.length) moved = curWin.v.length;
+    fn('calcBays')();
+    redrawAll();
+    return {
+      ok: true, mode: 'model', target: p.target,
+      W: Number(dim.W), H: Number(dim.H), before: before, mullionsMoved: moved
+    };
+  }
+
+  function dimList() {
+    var out = [];
+    if (draft.mode) {
+      out.push({ target: 'W', value: draft.mm.W, editable: true, unit: 'mm' });
+      out.push({ target: 'H', value: draft.mm.H, editable: true, unit: 'mm' });
+    } else {
+      out.push({ target: 'W', value: Number(dim.W) || 0, editable: true, unit: 'mm' });
+      out.push({ target: 'H', value: Number(dim.H) || 0, editable: true, unit: 'mm' });
+      out.push({ target: 'sw', value: Number(dim.sw) || 0, editable: true, unit: 'mm' });
+      out.push({ target: 'sh', value: Number(dim.sh) || 0, editable: true, unit: 'mm' });
+      if (typeof baysOf === 'function' && curWin) {
+        var b = fn('baysOf')(curWin);
+        if (b.top) out.push({ target: 'top', value: Number(dim.top) || 0, editable: true, unit: 'mm' });
+        if (b.bot) out.push({ target: 'bot', value: Number(dim.bot) || 0, editable: true, unit: 'mm' });
+      }
+    }
+    return out;
+  }
+
+  function sagitta(index, value) {
+    if (!draft.mode) throw new Error('拱高只在 DIY 状态下可改');
+    fn('applyDraftDim')('bay', 'H', value);
+    fn('renderDraft')();
+    return { index: index, value: value };
+  }
+
+  function dimAuto() {
+    showTotal = true; showBay = true;
+    setButtonState('total', true); setButtonState('bay', true);
+    fn('drawCanvas')();
+    return { total: true, bay: true };
+  }
+
+  /* ---------------------------------------------------------------- 视图 */
+
+  function viewFit() {
+    fn('centerView')();
+    return { ok: true, scale: (typeof view !== 'undefined' ? view.k : null) };
+  }
+
+  function zoom(p) {
+    if (!(p.factor > 0)) throw new Error('factor 必须大于 0');
+    if (typeof view === 'undefined') throw new Error('页面未暴露 view');
+    var svg = document.getElementById('winSvg');
+    var cx = p.at ? p.at[0] : (svg ? svg.clientWidth / 2 : 400);
+    var cy = p.at ? p.at[1] : (svg ? svg.clientHeight / 2 : 260);
+    // 以指定点为中心缩放：先还原到世界坐标再补偿平移
+    var k0 = view.k, k1 = k0 * p.factor;
+    var wx = (cx / k0) - view.px, wy = (cy / k0) - view.py;
+    view.k = k1;
+    view.px = (cx / k1) - wx;
+    view.py = (cy / k1) - wy;
+    fn('drawCanvas')();
+    return { scale: view.k, at: [cx, cy] };
+  }
+
+  function pan(p) {
+    if (typeof view === 'undefined') throw new Error('页面未暴露 view');
+    view.px -= p.dx / view.k;
+    view.py -= p.dy / view.k;
+    fn('drawCanvas')();
+    return { px: view.px, py: view.py, scale: view.k };
+  }
+
+  function mode(diy) {
+    if (diy) { fn('enterDiyMode')(); } else { fn('exitDiyMode')(); }
+    return { mode: draft.mode ? 'diy' : 'default' };
+  }
+
+  /* ---------------------------------------------------------------- 套料 */
+
+  /** 与页面 buildOptPlan 同一套装箱逻辑，但原料长度与锯缝可传参 */
+  function nesting(projectId, stockLen, kerf) {
+    var idx = (projectId === undefined || projectId === null) ? curProject : projectId;
+    var agg = aggregate(idx);
+    var stock = Number(stockLen) || 6000;
+    var kf = Number(kerf);
+    if (!(kf > 0)) {
+      var fpSaw = Number((formParams.filter(function (p) { return p.k === 'sawKerf'; })[0] || {}).val);
+      kf = fpSaw > 0 ? fpSaw : 5;   // 与页面 buildOptPlan 一致：fp('sawKerf')||5
+    }
+
+    var byCode = {};
+    (agg.detail || []).forEach(function (d) {
+      if (d.code === '5805') return;                     // 压线不参与优化，与页面一致
+      (byCode[d.code] = byCode[d.code] || []).push({ name: d.name, len: d.len, qty: d.qty });
+    });
+
+    var sticks = [];
+    Object.keys(byCode).forEach(function (code) {
+      var pieces = [];
+      byCode[code].forEach(function (p) {
+        for (var i = 0; i < p.qty; i++) pieces.push({ name: p.name, len: p.len });
+      });
+      pieces.sort(function (a, b) { return b.len - a.len; });
+      var bins = [];
+      pieces.forEach(function (p) {
+        var bin = null;
+        for (var i = 0; i < bins.length; i++) {
+          var b = bins[i];
+          if (b.used + p.len + (b.pieces.length ? kf : 0) <= stock) { bin = b; break; }
+        }
+        if (!bin) { bin = { used: 0, pieces: [] }; bins.push(bin); }
+        bin.pieces.push(p);
+        bin.used += p.len + (bin.pieces.length > 1 ? kf : 0);
+      });
+      bins.forEach(function (b, i2) {
+        var byLen = {};
+        b.pieces.forEach(function (p) { byLen[p.len] = (byLen[p.len] || 0) + 1; });
+        var combo = Object.keys(byLen).map(function (len) { return len + 'mm ×' + byLen[len] + '根'; }).join('，');
+        sticks.push({
+          code: code, name: (PMETA() && PMETA()[code] ? PMETA()[code].name : code),
+          idx: i2 + 1, combo: combo, used: Math.round(b.used), leftover: Math.max(0, stock - b.used)
+        });
+      });
+    });
+
+    return {
+      stockLen: stock, kerf: kf,
+      stockTotal: sticks.length,          // 合计 = 套料占用的原料支数
+      pieceTotal: (agg.detail || []).reduce(function (n, d) { return n + (d.qty || 0); }, 0), // 切出来的件数，另放
+      sticks: sticks
+    };
+  }
+
+  /* ------------------------------------------------------------ 玻璃 / 五金 */
+
+  function setGlass(spec) {
+    var el = document.getElementById('inpGlass');
+    if (!el) throw new Error('页面缺少玻璃配置输入框');
+    el.value = spec;
+    redrawAll();
+    var b = bill();
+    var area = (b.glass || []).reduce(function (s, g) { return s + (g.area || 0); }, 0);
+    return { spec: spec, areaTotal: Math.round(area * 10) / 10 };
+  }
+
+  function setHardware(brand, type) {
+    var eb = document.getElementById('selHwBrand');
+    var et = document.getElementById('selHwType');
+    if (eb) eb.value = brand;
+    if (et) et.value = type;
+    redrawAll();
+    return { brand: brand, type: type };
+  }
+
+  /* ---------------------------------------------------------------- 导出 */
+
+  function exportReport(type, format) {
+    var rows = [], name = type;
+    if (type === 'bill') rows = billDetail();
+    else if (type === 'glass') rows = (bill().glass || []);
+    else if (type === 'opt') rows = nesting().sticks;
+    else throw new Error('type 只能是 bill/opt/glass');
+
+    var csv = rows.map(function (r) {
+      return Object.keys(r).map(function (k) {
+        var v = r[k];
+        return '"' + String(v === undefined || v === null ? '' : v).replace(/"/g, '""') + '"';
+      }).join(',');
+    }).join('\n');
+    var head = Object.keys(rows[0] || {}).join(',');
+    csv = head + '\n' + csv;
+
+    try {
+      var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = name + '-' + new Date().toISOString().slice(0, 10) + '.csv';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 500);
+    } catch (e) { /* 非浏览器环境忽略 */ }
+
+    return { type: type, format: format, rows: rows.length, csv: csv };
+  }
+
+  /* ---------------------------------------------------------------- 截图 */
+
+  /** SVG → PNG。返回 Promise<{type:'png', base64, width, height}> */
+  function render(opts) {
+    opts = opts || {};
+    var svg = document.getElementById('winSvg');
+    if (!svg) return Promise.reject(new Error('页面缺少 #winSvg 画布'));
+
+    var vb = (svg.getAttribute('viewBox') || '0 0 800 520').split(/\s+/).map(Number);
+    var w = opts.width || Math.round(vb[2]) || 800;
+    var ratio = (vb[3] || 520) / (vb[2] || 800);
+    var h = Math.round(w * ratio);
+
+    var clone = svg.cloneNode(true);
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    clone.setAttribute('width', w);
+    clone.setAttribute('height', h);
+
+    // 白底，避免透明 PNG 在某些查看器里看不清黑线
+    var xml = new XMLSerializer().serializeToString(clone)
+      .replace('<svg', '<svg style="background:#fff"');
+
+    return new Promise(function (resolve, reject) {
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var cv = document.createElement('canvas');
+          cv.width = w; cv.height = h;
+          var cx = cv.getContext('2d');
+          cx.fillStyle = opts.background || '#ffffff';
+          cx.fillRect(0, 0, w, h);
+          cx.drawImage(img, 0, 0, w, h);
+          var dataUrl = cv.toDataURL('image/png');
+          resolve({
+            type: 'png',
+            width: w, height: h,
+            base64: dataUrl.replace(/^data:image\/png;base64,/, ''),
+            dataUrl: dataUrl,
+            view: opts.view || 'fit'
+          });
+        } catch (e) { reject(e); }
+      };
+      img.onerror = function () { reject(new Error('SVG 转 PNG 失败（画布可能含外部字体）')); };
+      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
+    });
+  }
+
+  /* ---------------------------------------------------------------- 导出 host */
+
+  var WinHost = {
+    /* 元信息 */
+    lengthContext: lengthContext,
+    snapshot: snapshot,
+    restore: restore,
+    /* 读 */
+    state: state,
+    layout: layout,
+    bill: bill,
+    billDetail: billDetail,
+    items: items,
+    aggregate: aggregate,
+    selection: function () { return (typeof sel !== 'undefined' && sel) ? sel : null; },
+    /* 项目 */
+    projects: projectsList,
+    createProject: createProject,
+    selectProject: selectProject,
+    deleteProject: deleteProject,
+    /* 录入 */
+    entry: entry,
+    updateEntry: updateEntry,
+    saveEntry: saveEntry,
+    deleteEntry: deleteEntry,
+    dupEntry: dupEntry,
+    resetEntry: resetEntry,
+    /* 图库 */
+    libraryCategories: libraryCategories,
+    libraryList: libraryList,
+    libraryDescribe: libraryDescribe,
+    importWin: importWin,
+    searchLibrary: searchLibrary,
+    saveLibrary: saveLibrary,
+    /* 型材工艺 */
+    seriesList: seriesList,
+    useSeries: useSeries,
+    upsertSeries: upsertSeries,
+    deleteSeries: deleteSeries,
+    process: process,
+    setProcess: setProcess,
+    adjacency: adjacency,
+    setAdjacency: setAdjacency,
+    formulas: formulas,
+    testFormula: testFormula,
+    setFormula: setFormula,
+    formulaCheck: formulaCheck,
+    /* 绘图 */
+    draftState: draftState,
+    frameCreate: frameCreate,
+    frameDelete: frameDelete,
+    vmullion: vmullion,
+    hmullion: hmullion,
+    moveSegment: moveSegment,
+    deleteSegment: deleteSegment,
+    sash: sash,
+    sashType: sashType,
+    guide: guide,
+    ortho: orthoSet,
+    grid: gridSet,
+    undo: undo,
+    redo: redo,
+    clear: clearAll,
+    applyTopology: applyTopology,
+    /* 标注视图 */
+    dimShow: dimShow,
+    dimSet: dimSet,
+    dimList: dimList,
+    sagitta: sagitta,
+    dimAuto: dimAuto,
+    viewFit: viewFit,
+    zoom: zoom,
+    pan: pan,
+    mode: mode,
+    /* 算料 */
+    nesting: nesting,
+    setGlass: setGlass,
+    setHardware: setHardware,
+    exportReport: exportReport,
+    /* 截图 */
+    render: render
+  };
+
+  root.WinHost = WinHost;
+
+  // 页面加载完自动装配，供 page-bridge / 控制台使用
+  function boot() {
+    if (typeof root.CmdCore === 'undefined' || typeof root.CmdCommands === 'undefined') {
+      console.warn('[命令层] 请先加载 command-core.js 与 commands-window.js');
+      return null;
+    }
+    var hub = root.CmdCore.createHub({ host: WinHost });
+    root.CmdCommands.register(hub);
+    root.WinHub = hub;
+    root.dispatch = function (id, params) { return hub.execute(id, params); };
+    console.log('[命令层] 已就绪，' + hub.all().length + ' 条命令：WinHub 可用，试试 WinHub.execute("bill.compute", {})');
+    return hub;
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+
+})(typeof window !== 'undefined' ? window : this);
+
+</script>
+<!-- ENGINE:END -->
+<script>
+/* 页面桥（来源 engine/page-bridge.js，本地交付版内联；连本机 127.0.0.1:7878） */
+/* ============================================================================
+ * 系统窗设计算料软件 · 页面桥（page-bridge.js）
+ * ----------------------------------------------------------------------------
+ * 贴在原型页面 <body> 末尾。它让 MCP 服务能把命令转发给这个页面执行，
+ * 也就是「豆包里说话 → 浏览器里图形动」的那条界面通道。
+ *
+ * 用法：在原型 HTML 里加一行
+ *   <script src="engine/page-bridge.js"><\/script>
+ * 前提：同目录已加载 command-core.js / commands-window.js / host-browser.js，
+ *       且本机已运行 `node engine/mcp-server.js`（默认监听 127.0.0.1:7878）。
+ * ==========================================================================*/
+(function () {
+  'use strict';
+
+  var ENDPOINT = window.WINHUB_BRIDGE || 'http://127.0.0.1:7878';
+  var POLL_MS = 60;
+
+  function log(msg) { console.log('[page-bridge] ' + msg); }
+  function warn(msg) { console.warn('[page-bridge] ' + msg); }
+
+  function post(path, body) {
+    return fetch(ENDPOINT + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }).catch(function () { return null; });
+  }
+
+  /** 执行一条 MCP 请求。kind: command | batch | list | inspect | render */
+  async function run(job) {
+    var hub = window.WinHub;
+    if (!hub) throw new Error('WinHub 未就绪：检查 command-core / commands-window / host-browser 是否已加载');
+
+    if (job.kind === 'command') return hub.execute(job.id, job.params);
+    if (job.kind === 'batch') return hub.batch({ commands: job.commands, rollback: job.rollback !== false });
+    if (job.kind === 'list') return { ok: true, result: hub.listCommands(job.filter, job.detail) };
+    if (job.kind === 'inspect') return hub.inspect(job.what);
+    if (job.kind === 'render') return hub.render({ view: job.view, width: job.width });
+
+    // MCP 侧的代理 host：直接调页面 WinHost 上的同名方法
+    if (job.kind === 'host') {
+      var h = window.WinHost;
+      if (!h || typeof h[job.method] !== 'function') throw new Error('页面 host 未实现 ' + job.method);
+      return Promise.resolve(h[job.method].apply(h, job.args || []));
+    }
+
+    throw new Error('未知请求类型 ' + job.kind);
+  }
+
+  async function loop() {
+    // 每 60ms 拉一次，避免 WebSocket 的握手与防火墙问题；本机延迟可忽略
+    for (;;) {
+      var res = null;
+      try {
+        res = await fetch(ENDPOINT + '/poll', { cache: 'no-store' });
+      } catch (e) {
+        await sleep(1500);
+        continue;
+      }
+      if (res.status === 204) { await sleep(POLL_MS); continue; }
+      if (!res.ok) { await sleep(1000); continue; }
+
+      var job;
+      try { job = await res.json(); } catch (e) { await sleep(POLL_MS); continue; }
+      var out;
+      try {
+        out = await run(job);
+      } catch (e) {
+        out = { ok: false, error: { code: 'PAGE_ERROR', message: e.message } };
+      }
+      await post('/reply', { id: job.id, result: out });
+    }
+  }
+
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  // 等 WinHub 就绪再开始拉，最多等 10 秒
+  var waited = 0;
+  var timer = setInterval(function () {
+    if (window.WinHub) {
+      clearInterval(timer);
+      log('已连接 ' + ENDPOINT + '，' + window.WinHub.all().length + ' 条命令待命');
+      loop();
+    } else if ((waited += 200) > 10000) {
+      clearInterval(timer);
+      warn('WinHub 未就绪，桥未启动');
+    }
+  }, 200);
+})();
+
 </script>
 </body>
 </html>
