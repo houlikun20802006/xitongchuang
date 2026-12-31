@@ -1634,16 +1634,25 @@
     //   固定格/亮子：邻框扣框小面 A，邻梃扣梃小面一半 B/2，每条邻接边再减 1 个玻璃余量
     //   开启扇玻璃：四边各扣 1 个扇小面 C，每条边再减 1 个玻璃余量
     const glass=[];
+    // 玻璃尺寸规整到 5mm 档（6.2.117）：个位 0 → 0；1/2/3 → 0；4/5/6/7 → 5；8/9 → 进位到 0
+    const snap5=v=>{
+      const n=Math.round(v); const d=n%10; const base=n-d;
+      if(d<=3) return base;
+      if(d<=7) return base+5;
+      return base+10;
+    };
     layout.glass.forEach(g=>{
       if(g.w<=0 || g.h<=0) return;
       const gw=g.w-dedFrame(g.adjL)-dedFrame(g.adjR)-2*gap;
       const gh=g.h-dedFrame(g.adjT)-dedFrame(g.adjB)-2*gap;
       if(gw<=0 || gh<=0) return;
-      glass.push({id:g.id, spec, w:Math.round(gw), h:Math.round(gh), area:r1(gw*gh/1e6), qty:1});
+      const sw=snap5(gw), sh=snap5(gh);
+      glass.push({id:g.id, spec, w:sw, h:sh, area:r1(sw*sh/1e6), qty:1});
     });
     layout.sash.forEach(s=>{
       const gw=s.w-2*C-2*gap, gh=s.h-2*C-2*gap;
-      glass.push({id:s.id, spec, w:Math.round(gw), h:Math.round(gh), area:r1(gw*gh/1e6), qty:1});
+      const sw=snap5(gw), sh=snap5(gh);
+      glass.push({id:s.id, spec, w:sw, h:sh, area:r1(sw*sh/1e6), qty:1});
     });
     // 五金：每扇一套
     const hw=layout.sash.map(s=>({model:s.hw, type:'平开内倒', dir:s.dir, qty:1}));
