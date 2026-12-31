@@ -1210,7 +1210,7 @@
     {k:'sawKerf',   label:'锯缝',         val:5,  unit:'mm/道', note:'损耗留到套料优化计入'},
     {k:'lap',       label:'框扇搭接量 E', val:5,  unit:'mm',     note:'扇压到框/梃；扇框=扇梃'},
     {k:'beadGroove',label:'压线卡槽深度 D', val:4,  unit:'mm/边',  note:'框/梃上压线卡槽'},
-    {k:'glassEmbed',label:'玻璃嵌入量',   val:15, unit:'mm/边',  note:'对应压线高 22'},
+    {k:'glassEmbed',label:'玻璃嵌入量（已停用）', val:15, unit:'mm/边',  note:'6.2.115 起玻璃按“分格−构件小面−余量”算，本参数不再参与'},
     {k:'glassGap',  label:'玻璃余量',     val:3,  unit:'mm/边',  note:'玻璃与框/梃/扇的安装间隙（6.2.114）'},
     {k:'beadH',     label:'压线高度',     val:22, unit:'mm',     note:''},
   ];
@@ -1238,8 +1238,8 @@
     {label:'窗框横压线', expr:'净宽 − 端扣(邻框 A / 邻梃 B/2)', ins:'A/B', note:'通长，2 根，90° 直切'},
     {label:'扇竖压线', expr:'竖扇长 − 2×C(扇小面) − 2×压线高', ins:'C、压线高', note:'扇格 2 根'},
     {label:'扇横压线', expr:'扇横料长 − 2×C', ins:'C', note:'通长，扇格 2 根'},
-    {label:'玻璃宽', expr:'B − 2×(嵌入量 + 余量)', ins:'嵌入量、余量', note:'嵌入 15 + 余量 3 /边'},
-    {label:'玻璃高', expr:'Hc − 2×(嵌入量 + 余量)', ins:'嵌入量、余量', note:'嵌入 15 + 余量 3 /边'},
+    {label:'玻璃宽', expr:'B − 左邻小面 − 右邻小面 − 2×余量', ins:'A、B/2、余量', note:'邻框扣 A，邻梃扣 B/2'},
+    {label:'玻璃高', expr:'Hc − 上邻小面 − 下邻小面 − 2×余量', ins:'A、B/2、余量', note:'邻框扣 A，邻梃扣 B/2'},
   ];
   function renderProf(){
     profBody.innerHTML='';
@@ -1565,8 +1565,7 @@
     const A=q.frame, B=q.mullion, C=q.sash, D=q.groove, E=q.lap;
     const TK=A-D, TT=B/2-D, SK=A-E, ST=B/2-E;   // 端节点扣减量
     const embed=fp('glassEmbed'), beadH=fp('beadH');
-    const gap=fp('glassGap');   // 玻璃余量：与框/梃/扇每边留出的安装间隙（6.2.114）
-    const gInset=embed+gap;     // 玻璃每边比洞口内缩的总量
+    const gap=fp('glassGap');   // 玻璃余量：玻璃与框/梃/扇每条邻接边留的安装间隙（6.2.115）
     const spec=(document.getElementById('inpGlass')||{}).value||'5+9A+5';
     const detail=[];
     // 框料（45° 拼角）：普通矩形横框走 W、竖框走 H；DIY 异形框按各直边/弧边实际长度并入
@@ -1615,16 +1614,19 @@
       detail.push({code:'5805',name:'扇竖压线',orient:'竖',len:Math.max(0,Math.round(vLen)),qty:2});
       detail.push({code:'5805',name:'扇横压线',orient:'横',len:Math.max(0,Math.round(hLen)),qty:2});
     });
-    // 玻璃清单：宽=净宽−2×(嵌入+余量)，高=净高−2×(嵌入+余量)（6.2.114 加玻璃余量，默认 3/边）
+    // 玻璃清单（6.2.115 用户口径）：玻璃 = 分格尺寸 − 邻接构件小面 − 玻璃余量
+    //   固定格/亮子：邻框扣框小面 A，邻梃扣梃小面一半 B/2，每条邻接边再减 1 个玻璃余量
+    //   开启扇玻璃：四边各扣 1 个扇小面 C，每条边再减 1 个玻璃余量
     const glass=[];
     layout.glass.forEach(g=>{
       if(g.w<=0 || g.h<=0) return;
-      const gw=g.w-2*gInset, gh=g.h-2*gInset;
+      const gw=g.w-dedFrame(g.adjL)-dedFrame(g.adjR)-2*gap;
+      const gh=g.h-dedFrame(g.adjT)-dedFrame(g.adjB)-2*gap;
       if(gw<=0 || gh<=0) return;
       glass.push({id:g.id, spec, w:Math.round(gw), h:Math.round(gh), area:r1(gw*gh/1e6), qty:1});
     });
     layout.sash.forEach(s=>{
-      const gw=s.w-2*gInset, gh=s.h-2*gInset;
+      const gw=s.w-2*C-2*gap, gh=s.h-2*C-2*gap;
       glass.push({id:s.id, spec, w:Math.round(gw), h:Math.round(gh), area:r1(gw*gh/1e6), qty:1});
     });
     // 五金：每扇一套
@@ -1768,7 +1770,7 @@
     const glassRows=bill.glass.map(g=>`<div class="fb-row">${g.id}：${g.w}×${g.h} × ${g.qty} 片</div>`).join('');
     const glassQty=bill.glass.reduce((a,g)=>a+g.qty,0);
     body.innerHTML=`
-      <div class="fb-param">参数基准：A 框小面=${A}，B 梃小面=${B}，D 卡槽=${D}，E 搭接=${E}；TK=A−D=${TK}，TT=B/2−D=${r1(TT)}，SK=A−E=${SK}，ST=B/2−E=${r1(ST)}，嵌入=${embed}，玻璃余量=${gap}</div>
+      <div class="fb-param">参数基准：A 框小面=${A}，B 梃小面=${B}，D 卡槽=${D}，E 搭接=${E}；TK=A−D=${TK}，TT=B/2−D=${r1(TT)}，SK=A−E=${SK}，ST=B/2−E=${r1(ST)}，玻璃余量=${gap}</div>
       <div class="fb-grid">
         <div class="fb-card"><h4>框 5801</h4>
           <div class="fb-row fb-formula">${(layout.frameEdges&&layout.frameEdges.length)?'异形框：按各直边/弧边实际长度下料':'横框长=W；竖框长=H'}</div>
@@ -1786,7 +1788,7 @@
           <div class="fb-row">合计：${sum(by('5802'))} 根</div>
         </div>
         <div class="fb-card"><h4>玻璃 ${bill.glass[0]?bill.glass[0].spec:'5+9A+5'}</h4>
-          <div class="fb-row fb-formula">玻璃宽=分格宽−2×(嵌入+余量)；玻璃高=分格高−2×(嵌入+余量)</div>
+          <div class="fb-row fb-formula">固定/亮子玻璃=分格−邻框A(或邻梃B/2)−余量；扇玻璃=扇宽高−2×扇小面C−2×余量</div>
           ${glassRows||'<div class="fb-row">本窗型无玻璃格</div>'}
           <div class="fb-row">合计：${glassQty} 片</div>
         </div>
