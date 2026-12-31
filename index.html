@@ -1210,7 +1210,7 @@
     {k:'sawKerf',   label:'锯缝',         val:5,  unit:'mm/道', note:'损耗留到套料优化计入'},
     {k:'lap',       label:'框扇搭接量 E', val:5,  unit:'mm',     note:'扇压到框/梃；扇框=扇梃'},
     {k:'beadGroove',label:'压线卡槽深度 D', val:4,  unit:'mm/边',  note:'框/梃上压线卡槽'},
-    {k:'glassEmbed',label:'玻璃嵌入量（已停用）', val:15, unit:'mm/边',  note:'6.2.115 起玻璃按“分格−构件小面−余量”算，本参数不再参与'},
+    {k:'glassEmbed',label:'玻璃嵌入量',     val:19, unit:'mm/边',  note:'= 压线高度 − 玻璃余量（自动计算，只读不可改）', ro:true},
     {k:'glassGap',  label:'玻璃余量',     val:3,  unit:'mm/边',  note:'旧口径=压线高22−嵌入15=7；现取3，玻璃每边比旧口径大4mm'},
     {k:'beadH',     label:'压线高度',     val:22, unit:'mm',     note:''},
   ];
@@ -1257,6 +1257,16 @@
       op.appendChild(del); tr.appendChild(op); profBody.appendChild(tr);
     });
   }
+  // 玻璃嵌入量 = 压线高度 − 玻璃余量（只读，随上面两项自动变；6.2.116）
+  function calcEmbedVal(){
+    const bh=formParams.find(x=>x.k==='beadH'), gg=formParams.find(x=>x.k==='glassGap');
+    return Math.round((((bh&&bh.val)||0)-((gg&&gg.val)||0))*10)/10;
+  }
+  function refreshEmbedVal(){
+    const v=calcEmbedVal();
+    const p=formParams.find(x=>x.k==='glassEmbed'); if(p) p.val=v;
+    const el=document.getElementById('fp-glassEmbed'); if(el) el.value=v;
+  }
   function renderForm(){
     const fb=document.getElementById('formBody'); fb.innerHTML='';
     const q=profiles[0]||{frame:31,mullion:27,groove:4,lap:5};
@@ -1264,8 +1274,14 @@
       const tr=document.createElement('tr');
       const tdL=document.createElement('td'); tdL.textContent=p.label; tr.appendChild(tdL);
       const tdV=document.createElement('td');
-      const inp=document.createElement('input'); inp.type='text'; inp.value=p.val; inp.style.width='70px';
-      inp.oninput=()=>{ p.val=Number(inp.value)||0; };
+      const inp=document.createElement('input'); inp.type='text'; inp.style.width='70px';
+      if(p.ro){
+        inp.id='fp-'+p.k; inp.value=calcEmbedVal(); inp.readOnly=true;
+        inp.style.cssText='width:70px;background:#eceff3;border:1px solid #cfd6e0;color:#5b6472;cursor:not-allowed';
+      } else {
+        inp.value=p.val;
+        inp.oninput=()=>{ p.val=Number(inp.value)||0; refreshEmbedVal(); };
+      }
       const unit=document.createElement('span'); unit.style.marginLeft='6px'; unit.style.color='var(--muted)'; unit.textContent=p.unit;
       tdV.appendChild(inp); tdV.appendChild(unit); tr.appendChild(tdV);
       const tdN=document.createElement('td'); tdN.textContent=p.note; tdN.style.color='var(--muted)'; tr.appendChild(tdN);
