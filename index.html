@@ -110,6 +110,10 @@
   .sec-head .mini-btn{ margin-left:auto; }
   .opt-stick td{ font-size:11.5px; }
   .opt-piece{ color:var(--muted); }
+  #profTable th{ padding:5px 6px; line-height:1.5; text-align:center; }
+  #profTable th span{ display:block; font-weight:400; font-size:10px; line-height:1.1; opacity:.75; }
+  #profTable td{ padding:4px 6px; vertical-align:middle; text-align:center; }
+  #profTable th, #profTable td{ white-space:nowrap; }
   #profTable input{ width:100%; height:26px; border:1px solid var(--panel-border); border-radius:4px; padding:0 6px; font-size:12px; }
   #profTable .op-btn{ font-size:11px; padding:3px 8px; border:1px solid var(--panel-border); background:#fff; border-radius:5px; cursor:pointer; }
   #profTable .op-del{ color:var(--warn); }
@@ -740,7 +744,7 @@
         <div class="tbl-wrap prof-scroll">
           <table id="profTable">
             <thead><tr>
-              <th>系列名称</th><th>框小面 A(mm)</th><th>梃小面 B(mm)</th><th>扇小面 C(mm)</th><th>卡槽深度 D(mm)</th><th>扇搭接量 E(mm)</th><th>操作</th>
+              <th>系列名称</th><th>框小面<br>A<span>(mm)</span></th><th>梃小面<br>B<span>(mm)</span></th><th>扇小面<br>C<span>(mm)</span></th><th>卡槽深度<br>D<span>(mm)</span></th><th>扇搭接量<br>E<span>(mm)</span></th><th>压线高度<br>H<span>(mm)</span></th><th>操作</th>
             </tr></thead>
             <tbody id="profBody"></tbody>
           </table>
@@ -1159,7 +1163,7 @@
   ];
   const selMap = {series:'selSeries', glass:'inpGlass', hwBrand:'selHwBrand', hwType:'selHwType'};
   // 型材截面记录：每行一个系列（框小面/梃小面/扇小面/卡槽深度/搭接量，单位 mm）
-  let profiles = [{name:'WS-BG58', frame:31, mullion:27, sash:47, groove:4, lap:5}];
+  let profiles = [{name:'WS-BG58', frame:31, mullion:27, sash:47, groove:4, lap:5, beadH:22}];
 
   function fillSelect(sel, items){ sel.innerHTML=''; items.forEach(t=>{ const o=document.createElement('option'); o.textContent=t; sel.appendChild(o); }); }
   function renderSelects(){ optGroups.forEach(g=>fillSelect(document.getElementById(selMap[g.key]), g.items)); }
@@ -1200,7 +1204,7 @@
   // ===== 型材截面参数弹窗 =====
   const profMask=document.getElementById('profMask');
   const profBody=document.getElementById('profBody');
-  const PROF_FIELDS=[['name','系列名称'],['frame','框小面'],['mullion','梃小面'],['sash','扇小面'],['groove','卡槽深'],['lap','搭接量']];
+  const PROF_FIELDS=[['name','系列名称'],['frame','框小面'],['mullion','梃小面'],['sash','扇小面'],['groove','卡槽深'],['lap','搭接量'],['beadH','压线高']];
   // 全局工艺/公式参数（可编辑）
   const formParams=[
     {k:'cutFrame',  label:'框料切割角',   val:45, unit:'°',      note:'框四根拼角'},
@@ -1208,11 +1212,11 @@
     {k:'cutMullion',label:'中梃切割角',   val:90, unit:'°',      note:'两端直切'},
     {k:'cutBead',   label:'压线切割角',   val:90, unit:'°',      note:'直切，不拼 45°'},
     {k:'sawKerf',   label:'锯缝',         val:5,  unit:'mm/道', note:'损耗留到套料优化计入'},
-    {k:'lap',       label:'框扇搭接量 E', val:5,  unit:'mm',     note:'扇压到框/梃；扇框=扇梃'},
-    {k:'beadGroove',label:'压线卡槽深度 D', val:4,  unit:'mm/边',  note:'框/梃上压线卡槽'},
+    {k:'lap',       label:'框扇搭接量 E', val:5,  unit:'mm',     src:'lap',    note:'与型材截面 E 同一个数，改哪边都同步'},
+    {k:'beadGroove',label:'压线卡槽深度 D', val:4,  unit:'mm/边',  src:'groove', note:'与型材截面 D 同一个数，改哪边都同步'},
     {k:'glassEmbed',label:'玻璃嵌入量',     val:19, unit:'mm/边',  note:'= 压线高度 − 玻璃余量（自动计算，只读不可改）', ro:true},
     {k:'glassGap',  label:'玻璃余量',     val:3,  unit:'mm/边',  note:'旧口径=压线高22−嵌入15=7；现取3，玻璃每边比旧口径大4mm'},
-    {k:'beadH',     label:'压线高度',     val:22, unit:'mm',     note:''},
+    {k:'beadH',     label:'压线高度',     val:22, unit:'mm',     src:'beadH',  note:'与型材截面 H 同一个数，改哪边都同步；玻璃嵌入量跟着它算'},
   ];
   // 符号：A=框小面 frame，B=梃小面 mullion，C=扇小面 sash，D=卡槽深度 groove，E=扇搭接量 lap
   // 邻接端节点（公式表达式，扣减量随当前系列截面参数计算）
@@ -1248,7 +1252,12 @@
       PROF_FIELDS.forEach(([k,])=>{
         const td=document.createElement('td');
         const inp=document.createElement('input'); inp.type='text'; inp.value=p[k];
-        inp.oninput=()=>{ p[k]= k==='name'?inp.value:Number(inp.value)||0; };
+        inp.oninput=()=>{
+          p[k]= k==='name'?inp.value:(inp.value===''?'':Number(inp.value)||0);
+          syncLinkedParams();
+          const link=formParams.find(x=>x.src===k); if(link){ link.val=inp.value===''?0:(Number(inp.value)||0); setFormCell(link.k, inp.value); }
+        };
+        inp.onchange=()=>{ renderForm(); };
         td.appendChild(inp); tr.appendChild(td);
       });
       const op=document.createElement('td');
@@ -1278,7 +1287,19 @@
       if(p.ro){
         inp.id='fp-'+p.k; inp.value=calcEmbedVal(); inp.readOnly=true;
         inp.style.cssText='width:70px;background:#eceff3;border:1px solid #cfd6e0;color:#5b6472;cursor:not-allowed';
+      } else if(p.src){
+        inp.id='fp-'+p.k;
+        const pv=profNum(p.src);
+        inp.value=(pv==null?'':pv);
+        inp.oninput=()=>{
+          p.val=Number(inp.value)||0;
+          if(profiles[0]) profiles[0][p.src]=inp.value===''?'':(Number(inp.value)||0);
+          setProfCell(p.src, inp.value);
+          refreshEmbedVal();
+        };
+        inp.onchange=()=>{ renderProf(); refreshEmbedVal(); };
       } else {
+        inp.id='fp-'+p.k;
         inp.value=p.val;
         inp.oninput=()=>{ p.val=Number(inp.value)||0; refreshEmbedVal(); };
       }
@@ -1336,10 +1357,10 @@
       else toast('先在取值列点一下要插入的公式');
     };
   }
-  function openProf(){ renderProf(); renderForm(); profMask.classList.add('show'); }
+  function openProf(){ syncLinkedParams(); renderProf(); renderForm(); profMask.classList.add('show'); }
   document.getElementById('profClose').onclick=()=>profMask.classList.remove('show');
   document.getElementById('profCancel').onclick=()=>{ profMask.classList.remove('show'); toast('截面改动已取消'); };
-  document.getElementById('profAdd').onclick=()=>{ profiles.push({name:'新系列', frame:'', mullion:'', sash:'', groove:'', lap:''}); renderProf(); renderForm(); };
+  document.getElementById('profAdd').onclick=()=>{ profiles.push({name:'新系列', frame:'', mullion:'', sash:'', groove:'', lap:'', beadH:22}); renderProf(); renderForm(); };
   document.getElementById('profOk').onclick=()=>{ toast('型材截面参数已保存'); };
   document.getElementById('formCancel').onclick=()=>{ toast('公式改动已取消'); };
   document.getElementById('formOk').onclick=()=>{ toast('公式工艺参数已保存'); };
@@ -1407,7 +1428,33 @@
     51:[2000,2300],52:[2000,2300],53:[3700,1600],54:[3700,1600],55:[3700,1600],
     56:[3700,1600],57:[3700,2300],58:[3700,2300],59:[3700,2300],60:[3700,2300],
   };
-  function fp(k){ const p=formParams.find(x=>x.k===k); return p?p.val:0; }
+  // 取型材截面里的数值（空/非数字返回 null）
+  function profNum(k){
+    const q=profiles[0];
+    if(!q) return k==='beadH'?22:null;
+    const v=q[k];
+    if(v===''||v==null) return k==='beadH'?22:null;   // 旧存档没有压线高度，按 22 兜底
+    const n=Number(v); return isNaN(n)?null:n;
+  }
+  // 卡槽深度/搭接量/压线高这类“两处同一个数”的参数，一律以型材截面为准
+  // 把值实时刷到对面表的输入框里（不用等失焦）
+  function setProfCell(k, v){
+    const i=PROF_FIELDS.findIndex(f=>f[0]===k); if(i<0) return;
+    const ins=document.querySelectorAll('#profBody tr td input'); if(ins[i]) ins[i].value=(v===undefined?'':v);
+  }
+  function setFormCell(k, v){
+    const cell=document.getElementById('fp-'+k);
+    if(cell) cell.value=(v===undefined?'':v);
+  }
+  function syncLinkedParams(){
+    formParams.forEach(p=>{ if(p.src){ const v=profNum(p.src); if(v!=null) p.val=v; } });
+    refreshEmbedVal();
+  }
+  function fp(k){
+    const p=formParams.find(x=>x.k===k); if(!p) return 0;
+    if(p.src){ const v=profNum(p.src); return v==null?(Number(p.val)||0):v; }
+    return p.val;
+  }
   function r1(x){ return Math.round(x*10)/10; }
   const nearK = x => x<=0.02;        // 贴框边
   const nearR = x => x>=0.98;
