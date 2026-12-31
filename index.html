@@ -1652,11 +1652,15 @@
       detail.push({code:'5803',name:'横梃',orient:'横',len:Math.round(len),qty:1});
     });
     // 扇料：横扇（上下）走扇宽，竖扇（左右）走扇高
+    // 扇型材实际下料长度（两端按邻接端扣 SK/ST），扇玻璃必须按这个下料长度再算，不直接用分格标注值
+    const sashLen=s=>({
+      h: Math.round(s.w - (s.wL==='K'?SK:ST) - (s.wR==='K'?SK:ST)),
+      v: Math.round(s.h - (s.hT==='K'?SK:ST) - (s.hB==='K'?SK:ST))
+    });
     layout.sash.forEach(s=>{
-      const lenH=s.w - (s.wL==='K'?SK:ST) - (s.wR==='K'?SK:ST);
-      const lenV=s.h - (s.hT==='K'?SK:ST) - (s.hB==='K'?SK:ST);
-      detail.push({code:'5802',name:'横扇（上下）',orient:'横',len:Math.round(lenH),qty:2});
-      detail.push({code:'5802',name:'竖扇（左右）',orient:'竖',len:Math.round(lenV),qty:2});
+      const L=sashLen(s);
+      detail.push({code:'5802',name:'横扇（上下）',orient:'横',len:L.h,qty:2});
+      detail.push({code:'5802',name:'竖扇（左右）',orient:'竖',len:L.v,qty:2});
     });
     // 压线分两类：窗框压线（框型材 + 中梃，固定格）/ 扇压线（开启扇格）
     // 框压线端扣：邻框扣框小面 A，邻梃扣梃小面一半 B/2
@@ -1679,7 +1683,7 @@
     });
     // 玻璃清单（6.2.115 用户口径）：玻璃 = 分格尺寸 − 邻接构件小面 − 玻璃余量
     //   固定格/亮子：邻框扣框小面 A，邻梃扣梃小面一半 B/2，每条邻接边再减 1 个玻璃余量
-    //   开启扇玻璃：四边各扣 1 个扇小面 C，每条边再减 1 个玻璃余量
+    //   开启扇玻璃：基数=扇型材下料长度，四边各扣 1 个扇小面 C + 1 个玻璃余量
     const glass=[];
     // 玻璃尺寸规整到 5mm 档（6.2.117）：个位 0 → 0；1/2/3 → 0；4/5/6/7 → 5；8/9 → 进位到 0
     const snap5=v=>{
@@ -1697,7 +1701,10 @@
       glass.push({id:g.id, spec, w:sw, h:sh, area:r1(sw*sh/1e6), qty:1});
     });
     layout.sash.forEach(s=>{
-      const gw=s.w-2*C-2*gap, gh=s.h-2*C-2*gap;
+      // 扇玻璃（6.2.119 用户口径）：基数取扇型材下料长度（横扇/竖扇），四边各扣 1 个扇小面 C + 1 个玻璃余量
+      const L=sashLen(s);
+      const gw=L.h-2*C-2*gap, gh=L.v-2*C-2*gap;
+      if(gw<=0 || gh<=0) return;
       const sw=snap5(gw), sh=snap5(gh);
       glass.push({id:s.id, spec, w:sw, h:sh, area:r1(sw*sh/1e6), qty:1});
     });
@@ -1839,7 +1846,7 @@
     const rows=arr=>arr.map(d=>`<div class="fb-row">${d.name}·${d.orient}：${d.len} mm × ${d.qty} 根</div>`).join('');
     const sum=arr=>arr.reduce((a,d)=>a+d.qty,0);
     const embed=fp('glassEmbed'); const gap=fp('glassGap');
-    const glassRows=bill.glass.map(g=>`<div class="fb-row">${g.id}：${g.w}×${g.h} × ${g.qty} 片</div>`).join('');
+    const glassRows=bill.glass.map(g=>`<div class="fb-row">${g.id&&g.id.charAt(0)==='A'?'开启扇玻璃':'固定玻璃'} ${g.id}：${g.w}×${g.h} × ${g.qty} 片</div>`).join('');
     const glassQty=bill.glass.reduce((a,g)=>a+g.qty,0);
     body.innerHTML=`
       <div class="fb-param">参数基准：A 框小面=${A}，B 梃小面=${B}，D 卡槽=${D}，E 搭接=${E}；TK=A−D=${TK}，TT=B/2−D=${r1(TT)}，SK=A−E=${SK}，ST=B/2−E=${r1(ST)}，玻璃余量=${gap}</div>
@@ -1860,7 +1867,7 @@
           <div class="fb-row">合计：${sum(by('5802'))} 根</div>
         </div>
         <div class="fb-card"><h4>玻璃 ${bill.glass[0]?bill.glass[0].spec:'5+9A+5'}</h4>
-          <div class="fb-row fb-formula">固定/亮子玻璃=分格−邻框A(或邻梃B/2)−余量；扇玻璃=扇宽高−2×扇小面C−2×余量</div>
+          <div class="fb-row fb-formula">固定/亮子玻璃=分格−邻框A(或邻梃B/2)−余量；扇玻璃=扇型材下料长度(扇宽/高−SK/ST)−2×扇小面C−2×余量</div>
           ${glassRows||'<div class="fb-row">本窗型无玻璃格</div>'}
           <div class="fb-row">合计：${glassQty} 片</div>
         </div>
