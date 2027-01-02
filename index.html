@@ -4115,15 +4115,26 @@
       g+=`<text x="${MIR? xR-7 : xR+7}" y="${(ya+yb)/2+4.5}" font-size="${cust?14:15}" fill="${dimC}" text-anchor="${MIR? 'end':'start'}">${label}</text>`;
     });
     // 右下角：型材下料明细（缩略图右侧），按 框/中梃/开启扇/窗框压线/扇压线 分组显示（用户 2027-01-02 定）
-    const groupRow=(label,ds)=>ds.length?`<div class="out-dgroup">${label}</div>`+ds.map(d=>`<div class="out-drow"><span>${d.name}${d.orient?('·'+d.orient):''}</span><span>${Math.round(d.len)}×${d.qty}</span></div>`).join(''):'';
+    // 图纸下料表（用户 2027-01-02 口径）：
+    //   ① 压线全部不出现在图纸下料表（窗框压线、扇压线都不显示，只在算料里算）；
+    //   ② 按横/竖直接分组——横框 / 竖框 / 横梃 / 竖梃 / 横扇 / 竖扇，
+    //      分组名已经带方向，行内不再重复“横/竖”字样，避免“上/下框·横”这种重复说明。
     const det=it.detail||[];
-    const rows=[
-      groupRow('框', det.filter(d=>d.code==='5801')),
-      groupRow('中梃', det.filter(d=>d.code==='5803')),
-      groupRow('开启扇', det.filter(d=>d.code==='5802')),
-      // 窗框压线不列入图纸下料表（用户 2027-01-02 要求），只保留扇压线
-      groupRow('扇压线', det.filter(d=>d.code==='5805'&&/^扇/.test(d.name)))
-    ].filter(Boolean).join('');
+    const DET_NAME={5801:'框料',5803:'中梃',5802:'开启扇料'};
+    const DET_GROUP={ '5801|横':'横框','5801|竖':'竖框','5801|弧':'弧框',
+                      '5803|横':'横梃','5803|竖':'竖梃','5803|弧':'弧梃',
+                      '5802|横':'横扇','5802|竖':'竖扇','5802|弧':'弧扇' };
+    const DET_ORDER=['横框','竖框','弧框','横梃','竖梃','弧梃','横扇','竖扇','弧扇'];
+    const bucket={};
+    det.forEach(d=>{
+      if(d.code==='5805') return;                                   // 压线：不显示
+      const g=DET_GROUP[d.code+'|'+(d.orient||'')]||(d.code==='5803'?'竖梃':(d.code==='5802'?'竖扇':'竖框'));
+      (bucket[g]=bucket[g]||[]).push({label:DET_NAME[d.code]||d.name,len:d.len,qty:d.qty});
+    });
+    const rows=DET_ORDER.filter(g=>bucket[g]&&bucket[g].length).map(g=>
+      `<div class="out-dgroup">${g}</div>`+bucket[g].map(d=>
+        `<div class="out-drow"><span>${d.label}</span><span>${Math.round(d.len)}×${d.qty}</span></div>`).join('')
+    ).join('');
     if(cust){
       return `<div class="out-cell solo">
         <div class="out-draw">
