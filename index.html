@@ -1457,6 +1457,12 @@
     if(p.src){ const v=profNum(p.src); return v==null?(Number(p.val)||0):v; }
     return p.val;
   }
+  // 当前项目五金类型（平开五金 / 平开内倒五金）：开启折线符号按它落图，五金清单也按它出
+  function hwTypeNow(){
+    const el=document.getElementById('selHwType');
+    const v=el&&el.value;
+    return /平开/.test(v||'') ? v : '平开内倒五金';
+  }
   function r1(x){ return Math.round(x*10)/10; }
   const nearK = x => x<=0.02;        // 贴框边
   const nearR = x => x>=0.98;
@@ -1824,7 +1830,9 @@
       glass.push({id:s.id, spec, w:sw, h:sh, area:r1(sw*sh/1e6), qty:1});
     });
     // 五金：每扇一套
-    const hw=layout.sash.map(s=>({model:s.hw, type:'平开内倒', dir:s.dir, qty:1}));
+    // 五金类型跟随项目参数（平开五金 → 只平开；平开内倒五金 → 平开内倒），与图上开启折线符号一致
+    const hwKind=/内倒/.test(hwTypeNow())?'平开内倒':'平开';
+    const hw=layout.sash.map(s=>({model:s.hw, type:hwKind, dir:s.dir, qty:1}));
     // 樘数放大：玻璃片数/总面积、五金套数按樘数乘
     glass.forEach(g=>{ g.qty*=qty; g.area=r1(g.area*qty); });
     hw.forEach(h=>{ h.qty*=qty; });
@@ -2022,7 +2030,14 @@
     const Wmm=Number(dim.W)||520, Hmm=Number(dim.H)||380;
     let vSegs = vSegsOf(it.v);
     const hRaw = it.h||[];
-    let open = (it.open||[]).map(c=>c.slice());
+    const _od=(typeof OPEN_DIR!=='undefined'&&OPEN_DIR[it.id])||null;
+    const _ht=(typeof HD_T!=='undefined'&&HD_T[it.id])||null;
+    let open = (it.open||[]).map((c,i)=>{
+      const a=c.slice();
+      if(a[4]==null && _od && _od[i]) a[4]=_od[i];
+      if(a[5]==null) a[5]=(_ht && _ht[i]!=null)? _ht[i] : null;
+      return a;
+    });
     const top=Number(dim.top)||0, bot=Number(dim.bot)||0, sh=Number(dim.sh)||0;
     const hasUserSh = sh>0 || top>0 || bot>0;
     let a, b;
@@ -2033,9 +2048,9 @@
     if(dim.sw && dim.W && nS===1){
       const s=open[0], sw=Math.min(Number(dim.sw), Wmm), pw=sw/Wmm;
       const setVX=nx=> vSegs = vSegs.length? vSegs.map(sg=>({x:nx,y0:sg.y0,y1:sg.y1})) : [{x:nx,y0:0,y1:1}];
-      if(pw>=0.999){ vSegs=[]; open=[[0,1,a,b]]; }
-      else if(nearK(s[0])){ setVX(pw); open=[[0,pw,a,b]]; }
-      else { setVX(1-pw); open=[[1-pw,1,a,b]]; }
+      if(pw>=0.999){ vSegs=[]; open=[[0,1,a,b,s[4],s[5]]]; }
+      else if(nearK(s[0])){ setVX(pw); open=[[0,pw,a,b,s[4],s[5]]]; }
+      else { setVX(1-pw); open=[[1-pw,1,a,b,s[4],s[5]]]; }
     }
     if(dim.sw && dim.W && nS>=2){
       const rel=relayoutSashX(it, dim);
@@ -2118,15 +2133,16 @@
         if(x1-x0>0.001){ L(x0,ya,x1,ya,'edge'); L(x0,yb,x1,yb,'edge'); }
       }
     });
-    // 压线环（框侧 / 梃侧 / 扇侧同一口径）：压线宽度一律 = 压线高 BEAD，不再用玻璃余量当内缩
-    //   横压线左右通长（从一侧构件内面到另一侧），竖压线上下通到压线外侧，横竖在角部形成 90° 切口
+    // 压线环（6.2.128 定稿口径）：框侧/梃侧/扇侧完全同一套画法，宽度一律 = 压线高 BEAD
+    //   横压线：左右通长，从一侧构件内面直通到另一侧构件内面
+    //   竖压线：不通长，上下端只顶到横压线为止（不再伸到框/梃那边去）
     const railRing=(oL,oT,oR,oB)=>{
       const iL=oL+sx(BEAD), iR=oR-sx(BEAD), iT=oT+sy(BEAD), iB=oB-sy(BEAD);
       if(iR-iL<=0.001 || iB-iT<=0.001) return;
-      L(oL,iT,oR,iT,'glass');   // 上横压线：通长
-      L(oL,iB,oR,iB,'glass');   // 下横压线：通长
-      L(iL,oT,iL,oB,'glass');   // 左竖压线：切口通到压线外侧
-      L(iR,oT,iR,oB,'glass');   // 右竖压线
+      L(oL,iT,oR,iT,'glass');   // 上横压线：左右通长
+      L(oL,iB,oR,iB,'glass');   // 下横压线：左右通长
+      L(iL,iT,iL,iB,'glass');   // 左竖压线：顶到上下横压线
+      L(iR,iT,iR,iB,'glass');   // 右竖压线
     };
     // 固定格：每片玻璃只画这一圈压线（压线内边即玻璃边），不再另画贴梃的余量线（那会变成半截线）
     (GM.fixeds||[]).forEach(fr=>{
@@ -2151,13 +2167,31 @@
       railRing(ix0,iy0,ix1,iy1);
       let bx0=ix0+sx(BEAD), bx1=ix1-sx(BEAD), by0=iy0+sy(BEAD), by1=iy1-sy(BEAD);
       if(!(bx1-bx0>0.001&&by1-by0>0.001)){ bx0=ix0; bx1=ix1; by0=iy0; by1=iy1; }
-      const TL=[bx0,by0], TR=[bx1,by0], BL=[bx0,by1];
-      const P=[(bx0+bx1)/2, by1];
-      const right=(c[0]+c[1])/2 > 0.5;
-      const M= right? [bx1,(by0+by1)/2] : [bx0,(by0+by1)/2];
-      if(right){ L(M[0],M[1],TL[0],TL[1],'sym'); L(M[0],M[1],BL[0],BL[1],'sym'); }
-      else     { L(M[0],M[1],TR[0],TR[1],'sym'); L(M[0],M[1],BL[0],BL[1],'sym'); }
-      L(P[0],P[1],TL[0],TL[1],'sym'); L(P[0],P[1],TR[0],TR[1],'sym');
+      const TL=[bx0,by0], TR=[bx1,by0], BL=[bx0,by1], BR=[bx1,by1];
+      const midY=(by0+by1)/2;
+      // 开向：元组里存了就用（OPEN_DIR，已做镜像校正），缺省按扇在窗内的位置推
+      const oDir=(c[4]==='L'||c[4]==='R')? c[4] : (((c[0]+c[1])/2>0.5)? 'R':'L');
+      // 平开折线（6.2.130 定稿）：顶点落在铰链侧边中点，两段折线连到开启侧（对侧）的上下两个角
+      //   左开(L)：右上角 → 左侧中点 → 右下角；右开(R)：左上角 → 右侧中点 → 左下角
+      const apex = (oDir==='L')? [bx0,midY] : [bx1,midY];
+      const k1 = (oDir==='L')? TR : TL;
+      const k2 = (oDir==='L')? BR : BL;
+      L(k1[0],k1[1],apex[0],apex[1],'sym');
+      L(apex[0],apex[1],k2[0],k2[1],'sym');
+      // 内倒折线（平开内倒五金才有）：顶点=扇压线内边底边中点，两端=上两角
+      if(/内倒/.test(hwTypeNow())){
+        const pb=[(bx0+bx1)/2, by1];
+        L(pb[0],pb[1],TL[0],TL[1],'sym'); L(pb[0],pb[1],TR[0],TR[1],'sym');
+      }
+      // 执手块（6.2.129）：按 CAD 执手位置落图——小黑圈 + 朝扇内侧的一段短线，画布/图库/图纸同源
+      if(c[5]!=null && c[5]>=0 && c[5]<=1){
+        const hx=c[0]+c[5]*(c[1]-c[0]), hy=(oy0+oy1)/2;
+        const rr=16, R8=[[1,0],[0.707,0.707],[0,1],[-0.707,0.707],[-1,0],[-0.707,-0.707],[0,-1],[0.707,-0.707]];
+        const pts=R8.map(v=>[hx+v[0]*rr/Wmm, hy+v[1]*rr/Hmm]);
+        for(let q=0;q<8;q++){ const A=pts[q], Bp=pts[(q+1)%8]; L(A[0],A[1],Bp[0],Bp[1],'edge'); }
+        const dir=(oDir==='L')? -1 : 1;
+        L(hx,hy,hx+dir*42/Wmm,hy,'edge');
+      }
     });
     return out;
   }
@@ -2233,6 +2267,8 @@
     const effBot = bot>0? bot : Math.round((1-o0b[3])*dim.H);
     const effSH = dim.sh? Number(dim.sh) : Math.max(0, Math.round(dim.H-effTop-effBot));
     if(showBay){
+      // 镜像窗型：横向分格标注整组跟着换边（文字不翻转，只把位置映到 1-x）
+      const MX = v => mirror? 1-v : v;
       // 横向分格：连续分格线 + 分界刻度；只有存在固定格（两段）时才标，单段通宽不重复总宽
       if(dim.W && shapeOf(curWin).nSash===1){
         const fixedW=dim.W-effSW;
@@ -2240,8 +2276,8 @@
           const pw=effSW/dim.W;
           const segs = nearK(o0b[0]) ? [[0,pw,effSW],[pw,1,fixedW]] : [[0,1-pw,fixedW],[1-pw,1,effSW]];
           dimLabel+=`<line x1="${XA}" y1="${T-bayOff}" x2="${XB}" y2="${T-bayOff}" stroke="#3a414c" stroke-width="0.9"/>`;
-          [0,pw,1].forEach(px=>{ dimLabel+=hTick(px,T-bayOff); });
-          segs.forEach(s=>{ dimLabel+=hLabel(s[0],s[1],s[2]); });
+          [0,pw,1].forEach(px=>{ dimLabel+=hTick(MX(px),T-bayOff); });
+          segs.forEach(s=>{ dimLabel+=hLabel(MX(s[0]),MX(s[1]),s[2]); });
         }
       } else if(dim.W && shapeOf(curWin).nSash>=2){
         // 多扇窗横向分格：按重排后的扇/固定格实际边界标注每段宽度（扇段=录入扇宽，固定段=实算）
@@ -2252,10 +2288,10 @@
         const bs=[...bset].sort((a,b)=>a-b).map(x=>x/1000);
         if(bs.length>2){
           dimLabel+=`<line x1="${XA}" y1="${T-bayOff}" x2="${XB}" y2="${T-bayOff}" stroke="#3a414c" stroke-width="0.9"/>`;
-          bs.forEach(px=>{ dimLabel+=hTick(px,T-bayOff); });
+          bs.forEach(px=>{ dimLabel+=hTick(MX(px),T-bayOff); });
           for(let i=0;i<bs.length-1;i++){
             const wmm=Math.round((bs[i+1]-bs[i])*dim.W);
-            dimLabel+=hLabel(bs[i],bs[i+1],wmm);
+            dimLabel+=hLabel(MX(bs[i]),MX(bs[i+1]),wmm);
           }
         }
       }
@@ -3567,6 +3603,10 @@
     W(59, 1.609, [0.162,0.5,0.838], [[0.217,0.0,0.162],[0.217,0.162,0.5],[0.217,0.5,0.838],[0.217,0.838,1.0],[0.652,0.0,0.162],[0.652,0.838,1.0]], [[0.0,0.162,0.217,0.652],[0.838,1.0,0.217,0.652]], false),
     W(60, 1.609, [0.162,0.5,0.838], [[0.217,0.0,0.162],[0.217,0.162,0.5],[0.217,0.5,0.838],[0.217,0.838,1.0],[0.652,0.0,0.162],[0.652,0.162,0.5],[0.652,0.5,0.838],[0.652,0.838,1.0]], [[0.0,0.162,0.217,0.652],[0.838,1.0,0.217,0.652]], false),
   ];
+  // 开启扇开向（L=铰链在左/右开方向朝右，R=铰链在右）与执手在扇上的相对位置 t（0=左沿，1=右沿）
+  // 均按图库元组坐标存：镜像窗型已做镜像校正（渲染时整体镜像，故存反向后翻回原样）
+  const OPEN_DIR = {6:["L"],7:["L"],8:["L"],9:["L"],10:["L"],11:["L"],12:["L"],13:["L"],14:["L"],15:["R"],16:["L"],17:["R"],18:["L"],19:["R"],20:["L"],21:["R"],22:["L"],23:["R"],24:["L"],25:["R"],26:["L"],27:["R"],28:["L"],29:["R"],30:["L"],31:["R"],32:["L"],33:["R"],34:["L"],35:["R"],36:["L", "R"],37:["L", "R"],38:["L", "R"],39:["L", "R"],40:["L", "R"],41:["L", "R"],42:["L", "R"],43:["L", "R"],44:["L", "R"],45:["L", "R"],46:["L", "R"],47:["L", "R"],48:["L", "R"],49:["L", "R"],50:["L", "R"],51:["L", "R"],52:["L", "R"],53:["L", "R"],54:["L", "R"],55:["L", "R"],56:["L", "R"],57:["L", "R"],58:["L", "R"],59:["L", "R"],60:["L", "R"]};
+  const HD_T = {6:[0.8777],7:[0.8777],8:[0.8675],9:[0.8675],10:[0.8675],11:[0.8675],12:[0.8675],13:[0.8675],14:[0.9303],15:[0.0697],16:[0.93],17:[0.07],18:[0.93],19:[0.07],20:[0.93],21:[0.07],22:[0.93],23:[0.07],24:[0.93],25:[0.07],26:[0.93],27:[0.07],28:[0.9242],29:[0.0758],30:[0.9242],31:[0.0758],32:[0.9242],33:[0.0758],34:[0.9242],35:[0.0758],36:[0.93, 0.07],37:[0.93, 0.07],38:[0.93, 0.07],39:[0.93, 0.07],40:[0.93, 0.07],41:[0.93, 0.07],42:[0.93, 0.07],43:[0.93, 0.07],44:[0.93, 0.07],45:[0.93, 0.07],46:[0.93, 0.07],47:[0.93, 0.07],48:[0.93, 0.07],49:[0.9242, 0.0758],50:[0.9242, 0.0758],51:[0.9242, 0.0758],52:[0.9242, 0.0758],53:[0.9283, 0.0717],54:[0.9283, 0.0717],55:[0.9283, 0.0717],56:[0.9283, 0.0717],57:[0.9251, 0.0749],58:[0.9251, 0.0749],59:[0.9251, 0.0749],60:[0.9251, 0.0749]};
   const libData = {
     '内开窗': winData,
     '外开门': [],
@@ -3986,14 +4026,19 @@
     let g=`<rect x="${ox}" y="${oy}" width="${dw}" height="${dh}" fill="#eef2f6" stroke="${ink}" stroke-width="1.6"/>`;
     // 图纸窗型与画布 / 图库同源：geomModel + geomPrims（双线画法：框内线、梃双线、扇框双线、压线、45°拼角、开启折线）
     // 只做归一化 → 图纸坐标映射，几何口径与屏幕完全一致
+    let MIR=false, GMAT=null;
     if(win){
       const GM=geomModel(win, dimOfItem(it, win));
+      GMAT=GM; MIR=!!GM.mirror;
       const qx=r=>ox+r*dw, qy=r=>oy+r*dh;
+      let body='';
       geomPrims(GM,{}).forEach(p=>{
         const w=p.cls==='glass' ? 0.75 : (p.cls==='sym' ? 0.9 : 1.15);
         const da=p.cls==='sym' ? ' stroke-dasharray="3 2"' : '';
-        g+=`<line x1="${qx(p.x1)}" y1="${qy(p.y1)}" x2="${qx(p.x2)}" y2="${qy(p.y2)}" stroke="${ink}" stroke-width="${w}"${da} vector-effect="non-scaling-stroke"/>`;
+        body+=`<line x1="${qx(p.x1)}" y1="${qy(p.y1)}" x2="${qx(p.x2)}" y2="${qy(p.y2)}" stroke="${ink}" stroke-width="${w}"${da} vector-effect="non-scaling-stroke"/>`;
       });
+      // 镜像窗型：窗型图形整组翻转（与画布/图库一致），标注文字不翻转只换边
+      g+= MIR? `<g transform="translate(${2*ox+dw},0) scale(-1,1)">${body}</g>` : body;
     }
     // —— 尺寸标注（全部画在固定单位的画布坐标里，字号不随窗型缩放）
     const seg=(x1,y1,x2,y2)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${dimC}" stroke-width=".8"/>`;
@@ -4010,11 +4055,23 @@
     const sw=Math.min(Number(it.sw)||0, Wmm);   // 历史数据可能大于窗宽，出图按窗宽封顶
     const mB=oy+dh+16;
     if(sw>0&&sw<Wmm){
-      const xs=Xmm(sw), ex=Xmm(Wmm);
-      // 段太窄时两段文字交错两行，避免「扇宽 209 / 固定 450」挤在一起看不清
-      const narrow=Math.min(xs-ox, ex-xs)<62;
-      g+=seg(ox,mB,xs,mB)+seg(ox,mB-6,ox,mB+6)+seg(xs,mB-6,xs,mB+6)+txt(ox+Math.max(11,(xs-ox)/2),narrow?mB+30:mB+18,'扇宽 '+sw,false,15);
-      g+=seg(xs,mB,ex,mB)+seg(ex,mB-6,ex,mB+6)+txt(xs+Math.max(11,(ex-xs)/2),mB+18,'固定 '+Math.round(Wmm-sw),false,15);
+      // 扇的实际横向区间（取开启元组；镜像窗型取反）——标注段跟着扇的真实位置走，不再假定扇在左
+      let a=0, b=sw/Wmm;
+      if(GMAT&&GMAT.open&&GMAT.open.length){
+        const c=GMAT.open[0]; a=Number(c[0])||0; b=Number(c[1])||1;
+        if(MIR){ const t1=1-a; a=1-b; b=t1; }
+      }
+      const xa=Xmm(a*Wmm), xb=Xmm(b*Wmm), xc=Xmm(Wmm);
+      const segs=[];
+      if(xa-ox>10) segs.push([ox,xa,'固定 '+Math.round(a*Wmm)]);
+      segs.push([xa,xb,'扇宽 '+sw]);
+      if(xc-xb>10) segs.push([xb,xc,'固定 '+Math.round((1-b)*Wmm)]);
+      for(const it2 of segs){      // x1,x2,文字
+        const x1=it2[0], x2=it2[1];
+        const narrow=(x2-x1)<62;
+        g+=seg(x1,mB,x2,mB)+seg(x1,mB-6,x1,mB+6)+seg(x2,mB-6,x2,mB+6)
+          +txt(x1+(x2-x1)/2,narrow?mB+30:mB+18,it2[2],false,15);
+      }
     } else if(sw>0){
       g+=seg(ox,mB,ox+dw,mB)+seg(ox,mB-6,ox,mB+6)+seg(ox+dw,mB-6,ox+dw,mB+6)+txt(ox+dw/2,mB+18,'扇宽 '+sw,false,15);
     }
