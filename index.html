@@ -172,6 +172,8 @@
     color:#2b3340; overflow:hidden; }
   .out-dhead{ font-weight:600; font-size:9px; color:#3a414c; margin-bottom:2px;
     border-bottom:1px solid #e3e7ec; padding-bottom:2px; white-space:nowrap; }
+  .out-dgroup{ font-size:10px; font-weight:600; color:#37414d; margin:4px 0 1px; padding-left:2px; }
+  .out-dgroup:first-child{ margin-top:0; }
   .out-drow{ display:flex; justify-content:space-between; gap:4px; }
   .out-drow span:first-child{ color:#4a5563; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .out-drow span:last-child{ font-variant-numeric:tabular-nums; white-space:nowrap; }
@@ -3820,8 +3822,16 @@
       g+=seg(xR,ya,xR,yb)+seg(xR-6,ya,xR+6,ya)+seg(xR-6,yb,xR+6,yb);
       g+=`<text x="${xR+7}" y="${(ya+yb)/2+4.5}" font-size="${cust?14:15}" fill="${dimC}" text-anchor="start">${label}</text>`;
     });
-    // 右下角：型材下料明细（缩略图右侧）
-    const rows=(it.detail||[]).map(d=>`<div class="out-drow"><span>${d.name}${d.orient?('·'+d.orient):''}</span><span>${Math.round(d.len)}×${d.qty}</span></div>`).join('');
+    // 右下角：型材下料明细（缩略图右侧），按 框/中梃/开启扇/窗框压线/扇压线 分组显示（用户 2027-01-02 定）
+    const groupRow=(label,ds)=>ds.length?`<div class="out-dgroup">${label}</div>`+ds.map(d=>`<div class="out-drow"><span>${d.name}${d.orient?('·'+d.orient):''}</span><span>${Math.round(d.len)}×${d.qty}</span></div>`).join(''):'';
+    const det=it.detail||[];
+    const rows=[
+      groupRow('框', det.filter(d=>d.code==='5801')),
+      groupRow('中梃', det.filter(d=>d.code==='5803')),
+      groupRow('开启扇', det.filter(d=>d.code==='5802')),
+      groupRow('窗框压线', det.filter(d=>d.code==='5805'&&/^窗框/.test(d.name))),
+      groupRow('扇压线', det.filter(d=>d.code==='5805'&&/^扇/.test(d.name)))
+    ].filter(Boolean).join('');
     if(cust){
       return `<div class="out-cell solo">
         <div class="out-draw">
