@@ -1483,6 +1483,67 @@
     if(s.y0<=0.002 && s.y1>=0.998) return true;        // 通高竖梃：任何高度的横梃都要在它这里断开
     return s.y0<y-0.002 && s.y1>y+0.002;               // 区间竖梃：真正穿过该高度才断开，止于此 = T 字
   }).map(s=>s.x); }
+  // 多扇窗（等宽扇）横向重排（6.2.121 用户定，画布与算料共用一份逻辑，避免两套口径漂移）：
+  // 模板里相邻的扇串成链；链贴左框的从左排、贴右框的从右排、两端都贴框的居中；链宽=扇数×录入扇宽；
+  // 放不下（总宽>窗宽）返回 null（画布回退原图比例并提示，算料仍按录入扇宽）；
+  // 返回 sashX（按 it.open 原顺序的 [x0,x1] 比例区间）与 vsegs（竖梃新 x + 原 y 区间，新增边界复制最近竖梃的 y 区间）
+  function relayoutSashX(it, dim){
+    const W=Number(dim.W)||0, swIn=Number(dim.sw)||0;
+    const nS=it?it.open.length:0;
+    if(!W || !swIn || nS<2) return null;
+    const pw=Math.min(swIn,W)/W, TOL=0.02;
+    const arr=it.open.map((c,i)=>({i, x0:c[0], x1:c[1]})).sort((a,b)=>a.x0-b.x0);
+    const chains=[];
+    arr.forEach(c=>{
+      const last=chains[chains.length-1];
+      if(last && Math.abs(last.cells[last.cells.length-1].x1-c.x0)<=TOL) last.cells.push(c);
+      else chains.push({cells:[c]});
+    });
+    chains.forEach(ch=>{
+      ch.k=ch.cells.length; ch.w=ch.k*pw;
+      const first=ch.cells[0], lastC=ch.cells[ch.cells.length-1];
+      const ln=nearK(first.x0), rn=nearR(lastC.x1);
+      ch.center=(first.x0+lastC.x1)/2;
+      ch.anchor=(ln&&rn)?'mid':(ln?'left':(rn?'right':'mid'));
+    });
+    const totalW=chains.reduce((t,c)=>t+c.w,0);
+    if(totalW>1.0001 || chains.some(ch=>ch.w>1.0001)) return null;
+    let usedL=0, usedR=0;
+    chains.filter(c=>c.anchor==='left').forEach(ch=>{
+      let x0=usedL; ch.cells.forEach(cell=>{ cell.x0=x0; cell.x1=x0+pw; x0+=pw; }); usedL=x0;
+    });
+    chains.filter(c=>c.anchor==='right').forEach(ch=>{
+      let x1=1-usedR; [...ch.cells].reverse().forEach(cell=>{ cell.x1=x1; cell.x0=x1-pw; x1-=pw; }); usedR=1-x1;
+    });
+    chains.filter(c=>c.anchor==='mid').forEach(ch=>{
+      const sx=Math.max(usedL, Math.min(1-usedR-ch.w, ch.center-ch.w/2));
+      let xx=sx; ch.cells.forEach(cell=>{ cell.x0=xx; cell.x1=xx+pw; xx+=pw; });
+    });
+    for(let i=1;i<arr.length;i++) if(arr[i].x0<arr[i-1].x1-0.001) return null;   // 重叠：放不下
+    // 竖梃 x 跟随：原竖梃在旧扇边上的移到对应扇的新边；固定格内的不动；新增扇边补竖梃（y 区间复制最近竖梃）
+    const vOld=vSegsOf(it.v);
+    const segs2=vOld.map(sg=>{
+      let nx=null;
+      for(const cell of arr){
+        const oc=it.open[cell.i];               // 旧元组边 vs 新位置：cell.x* 已在排布时被改写，只能跟 oc 比
+        if(Math.abs(oc[0]-sg.x)<=TOL){ nx=cell.x0; break; }
+        if(Math.abs(oc[1]-sg.x)<=TOL){ nx=cell.x1; break; }
+      }
+      return {x: nx==null? sg.x : nx, y0:sg.y0, y1:sg.y1};
+    });
+    const have=new Set(segs2.map(sg=>Math.round(sg.x*1000)));
+    const yOf=x=>{ let best=segs2[0]||{y0:0,y1:1}, bd=9; segs2.forEach(sg=>{ const d=Math.abs(sg.x-x); if(d<bd){ bd=d; best=sg; } }); return best; };
+    arr.forEach(cell=>{
+      [cell.x0,cell.x1].forEach(e=>{
+        if(e>TOL && e<1-TOL && !have.has(Math.round(e*1000))){
+          const y=yOf(e); segs2.push({x:e, y0:y.y0, y1:y.y1}); have.add(Math.round(e*1000));
+        }
+      });
+    });
+    segs2.sort((a,b)=>a.x-b.x);
+    const sashX=[]; arr.forEach(cell=>{ sashX[cell.i]=[cell.x0, cell.x1]; });
+    return { sashX, vsegs: segs2 };
+  }
   // 从图库窗型元组解析出算料 layout（原型简化：邻接按是否贴框边判定，固定格按竖梃切列）
   function parseLayout(it, dim){
     const W=dim.W, H=dim.H;
@@ -1490,6 +1551,11 @@
     const bodyH=Math.max(0, H-top-bot);   // 去掉上/下亮后的主体净高
     const shp=shapeOf(it);
     const vSegs = vSegsOf(it.v);          // 竖梃：可通高，也可只在一段纵向区间内（T 字，止于横梃）
+    const rel = relayoutSashX(it, dim);   // 多扇等宽重排（6.2.121）：扇位置与竖梃 x 跟录入扇宽走，与画布同口径
+    const vXat = yy => (rel?rel.vsegs:vSegs).filter(s=>{
+      if(s.y0<=0.002 && s.y1>=0.998) return true;
+      return s.y0<yy-0.002 && s.y1>yy+0.002;
+    }).map(s=>s.x);
     // 录入扇高 < 主体净高、且窗型没有自带分界梃：余量按“下方补亮”处理，补一根横梃与整宽固定玻璃
     const shIn = (dim.sh && shp.nSash===1) ? Math.min(Number(dim.sh), bodyH) : null;
     const extraH = (shIn!=null && shIn<bodyH-0.5 && it.h.length===0) ? Math.round(bodyH-shIn) : 0;
@@ -1509,7 +1575,7 @@
     });
     // 横梃段按“该高度处真正穿过的竖梃”断开分段：十字交叉切断，T 字（竖梃止于此）不断开
     const splitBar=(x0,x1,yy)=>{
-      const cuts=[x0, ...vXsAt(it.v,yy).filter(p=>p>x0+0.001 && p<x1-0.001), x1].sort((m,n)=>m-n);
+      const cuts=[x0, ...vXat(yy).filter(p=>p>x0+0.001 && p<x1-0.001), x1].sort((m,n)=>m-n);
       return cuts.slice(0,-1).map((cx,i)=>{
         const nx=cuts[i+1];
         return { w:Math.round((nx-cx)*W), adjL: nearK(cx)?'K':'T', adjR: nearR(nx)?'K':'T' };
@@ -1536,21 +1602,24 @@
         ? Math.min(Number(dim.sh), H)
         : (shp.fullSash ? bodyH : Math.round((y1-y0)*bodyH));
       const right=(x0+x1)/2>0.5;
+      const xe = rel? rel.sashX[i] : [x0,x1];   // 多扇重排后邻接按新扇边判定（贴框才算 K）
       return { id:'A'+(i+1), w, h,
-        wL: nearK(x0)?'K':'T', wR: nearR(x1)?'K':'T',
+        wL: nearK(xe[0])?'K':'T', wR: nearR(xe[1])?'K':'T',
         hT: nearK(y0)?'K':'T', hB: nearR(y1)?'K':'T',
         dir: right?'右开内倒':'左开内倒', hw:'内开内倒五金' };
     });
     // 固定玻璃格：把主体按横梃位置分“行带”，每行带内只按“贯穿本行带的竖梃”切列，再剔除扇段。
     // 这样竖梃止于横梃（T 字）时，横梃另一侧是通宽一整片，不会被那根竖梃切成两半。
-    const sashRX = it.open.map(c=>{
-      let x0=c[0], x1=c[1];
-      if(dim.sw && shp.nSash===1){
-        const sw=Number(dim.sw);
-        if(nearK(c[0])) x1=sw/W; else x0=1-sw/W;
-      }
-      return [x0,x1];
-    });
+    const sashRX = rel
+      ? rel.sashX                          // 多扇重排后的扇区间（与画布完全同口径）
+      : it.open.map(c=>{
+          let x0=c[0], x1=c[1];
+          if(dim.sw && shp.nSash===1){
+            const sw=Number(dim.sw);
+            if(nearK(c[0])) x1=sw/W; else x0=1-sw/W;
+          }
+          return [x0,x1];
+        });
     // 扇纵向区间（比例）：录入扇高时用上亮后的实际区间，保证与画布扇框一致
     const sashRY = it.open.map(c=>{
       if(Number(dim.sh)>0) return [AY, Math.min(1,(top+Number(dim.sh))/H)];
@@ -1587,7 +1656,7 @@
         const rowH=Math.round((ry1-ry0)*H);
         if(rowH<=0) continue;
         // 本行带内贯穿的竖梃（止于本行带边界的竖梃不算贯穿，横梃另一侧保持通宽整片）
-        const xs=vSegs.filter(sg=>sg.y0<=ry0+0.004 && sg.y1>=ry1-0.004).map(sg=>sg.x).filter(x=>x>0.004&&x<0.996);
+        const xs=(rel?rel.vsegs:vSegs).filter(sg=>sg.y0<=ry0+0.004 && sg.y1>=ry1-0.004).map(sg=>sg.x).filter(x=>x>0.004&&x<0.996);
         const cuts=[0, ...xs, 1].sort((a,b)=>a-b);
         const inRow=sashRX.filter((_,i)=>{ const [y0,y1]=sashRY[i]; return !(y1<=ry0+0.004 || y0>=ry1-0.004); });
         for(let i=0;i<cuts.length-1;i++){
@@ -1600,7 +1669,7 @@
         }
       }
     } else {
-      const cuts=[0, ...vXsOf(it.v), 1];
+      const cuts=[0, ...(rel?rel.vsegs:vSegs).map(sg=>sg.x), 1];
       for(let i=0;i<cuts.length-1;i++){
         subtractRanges(cuts[i],cuts[i+1],sashRX).forEach(([a,b])=>{
           const w=Math.round((b-a)*W);
@@ -1851,7 +1920,7 @@
     const glassRows=bill.glass.map(g=>`<div class="fb-row">${g.id&&g.id.charAt(0)==='A'?'开启扇玻璃':'固定玻璃'} ${g.id}：${g.w}×${g.h} × ${g.qty} 片</div>`).join('');
     const glassQty=bill.glass.reduce((a,g)=>a+g.qty,0);
     body.innerHTML=`
-      <div class="fb-param">参数基准：A 框小面=${A}，B 梃小面=${B}，D 卡槽=${D}，E 搭接=${E}；TK=A−D=${TK}，TT=B/2−D=${r1(TT)}，SK=A−E=${SK}，ST=B/2−E=${r1(ST)}，玻璃余量=${gap}</div>
+      <div class="fb-param">参数基准：A 框小面=${A}，B 梃小面=${B}，D 卡槽=${D}，E 搭接=${E}；TK=A−D=${TK}，TT=B/2−D=${r1(TT)}，SK=A−E=${SK}，ST=B/2−E=${r1(ST)}，玻璃余量=${gap}；本栏按单樘 ×1 显示，右侧「下料明细 / 玻璃清单」已乘樘数 ${dim.qty||1}</div>
       <div class="fb-grid">
         <div class="fb-card"><h4>框 5801</h4>
           <div class="fb-row fb-formula">${(layout.frameEdges&&layout.frameEdges.length)?'异形框：按各直边/弧边实际长度下料':'横框长=W；竖框长=H'}</div>
@@ -1915,6 +1984,19 @@
       if(pw>=0.999){ vSegs=[]; open=[[0,1,a,b]]; }    // 满宽扇：不再额外画竖梃
       else if(nearK(s[0])){ setVX(pw); open=[[0,pw,a,b]]; }
       else { setVX(1-pw); open=[[1-pw,1,a,b]]; }
+    }
+    // 录入扇宽后：多扇窗（等宽扇）各扇按录入扇宽重排，所见即所录（6.2.121 用户定）
+    // 规则：模板里相邻的扇串成链；链贴左右框的从框边排，两端都贴框的居中；链宽=扇数×扇宽；
+    //       放不下（总宽>窗宽）只提示不钳改，画布回退原图比例，算料仍按录入值；
+    //       竖梃跟着扇边走：原竖梃在扇边上的移到新扇边，固定格内的不动，新增扇间/扇-固定边界补竖梃
+    if(curWin && dim.sw && dim.W && shapeOf(curWin).nSash>=2){
+      const rel=relayoutSashX(curWin, dim);
+      if(rel){
+        open.forEach((c,i)=>{ c[0]=rel.sashX[i][0]; c[1]=rel.sashX[i][1]; });
+        vSegs=rel.vsegs.map(sg=>({x:sg.x, y0:sg.y0, y1:sg.y1}));
+      } else {
+        toast('提示：扇宽×扇数超出窗宽，画布按原图比例显示，算料仍按录入值');
+      }
     }
     // 扇框纵向压到主体区间 [a,b]，扇高变化时扇框上下边跟随
     open.forEach(c=>{ c[2]=a; c[3]=b; });
@@ -2011,6 +2093,21 @@
           dimLabel+=`<line x1="${XA}" y1="${T-bayOff}" x2="${XB}" y2="${T-bayOff}" stroke="#3a414c" stroke-width="0.9"/>`;
           [0,pw,1].forEach(px=>{ dimLabel+=hTick(px,T-bayOff); });
           segs.forEach(s=>{ dimLabel+=hLabel(s[0],s[1],s[2]); });
+        }
+      } else if(dim.W && shapeOf(curWin).nSash>=2){
+        // 多扇窗横向分格：按重排后的扇/固定格实际边界标注每段宽度（扇段=录入扇宽，固定段=实算）
+        const TOLb=0.02;
+        const bset=new Set([0,1000]);   // 千分位取整口径：0 与 1（框边）
+        open.forEach(c=>{ if(c[0]>TOLb&&c[0]<1-TOLb) bset.add(Math.round(c[0]*1000)); if(c[1]>TOLb&&c[1]<1-TOLb) bset.add(Math.round(c[1]*1000)); });
+        vSegs.forEach(sg=>{ if(sg.x>TOLb&&sg.x<1-TOLb) bset.add(Math.round(sg.x*1000)); });
+        const bs=[...bset].sort((a,b)=>a-b).map(x=>x/1000);
+        if(bs.length>2){
+          dimLabel+=`<line x1="${XA}" y1="${T-bayOff}" x2="${XB}" y2="${T-bayOff}" stroke="#3a414c" stroke-width="0.9"/>`;
+          bs.forEach(px=>{ dimLabel+=hTick(px,T-bayOff); });
+          for(let i=0;i<bs.length-1;i++){
+            const wmm=Math.round((bs[i+1]-bs[i])*dim.W);
+            dimLabel+=hLabel(bs[i],bs[i+1],wmm);
+          }
         }
       }
       // 纵向分格：连续分格线 + 分界刻度；无亮子的通高单段不重复总高
@@ -4122,6 +4219,8 @@
   }
   function refreshAfterInput(){
     const prevW=dim.W, prevH=dim.H;
+    const elQty=document.getElementById('inpQty');
+    if(elQty) dim.qty=Number(elQty.value)||1;   // 樘数实时生效：右侧明细/玻璃立刻按新樘数重算
     const elSW=document.getElementById('inpSW');
     const swOld=elSW? (Number(elSW.value)||0) : 0;
     syncDimInputs(); syncFieldState();
@@ -4131,7 +4230,7 @@
     }
     clampSashW(); calcBays();
     if(curWin && dim.sw && shapeOf(curWin).nSash>1){
-      toast('该窗型有 '+shapeOf(curWin).nSash+' 个开启扇，扇宽按录入值 '+dim.sw+' mm 计，多扇分格按排布均分');
+      toast('该窗型有 '+shapeOf(curWin).nSash+' 个等宽开启扇，各扇按录入扇宽 '+dim.sw+' mm 重排，所见即所录；放不下时画布回退原图比例，算料仍按录入值');
     }
     if(Number(dim.W)!==Number(prevW)||Number(dim.H)!==Number(prevH)) fitWindowView();
     drawCanvas(); renderBill();
@@ -4161,7 +4260,7 @@
     return null;
   }
   // 宽高 / 扇宽 / 扇高 / 亮高 手动输入即时联动（仍以保存为准刷新料单）
-  ['inpW','inpH','inpSW','inpH2','inpTop','inpBot'].forEach(id=>{
+  ['inpW','inpH','inpSW','inpH2','inpTop','inpBot','inpQty'].forEach(id=>{
     document.getElementById(id).oninput=()=>{ refreshAfterInput(); };
   });
   // 扇宽上限：不超过本扇所在的横向分格宽（无中梃时就是窗宽），防止 1800 改 800 后扇画到框外
