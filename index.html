@@ -293,7 +293,23 @@
     body.printing-out .a4-page{ box-shadow:none !important; margin:0 !important; width:210mm !important; height:297mm !important;
       padding:12mm !important; page-break-after:always; break-after:page; }
     body.printing-out .a4-page:last-child{ page-break-after:auto; break-after:auto; }
+    body.printing-out > #printMask{ display:none !important; }
   }
+
+  /* 打印预览层（v6.2.138）：豆包 App / 内置浏览器里 window.print 常常无反应，
+     先在本页给一个看得见的 A4 打印预览 + 三条可用的出图路径，保证点了一定有反馈 */
+  #printMask{ position:fixed; inset:0; z-index:9999; display:none; background:#eef1f5; flex-direction:column; }
+  #printMask.show{ display:flex; }
+  /* 工具条放到最底部：豆包内置浏览器/桌面壳的顶部条会盖住页面顶端，放底部就不存在遮挡 */
+  #printMask .pp-bar{ order:2; display:flex; align-items:center; gap:8px; padding:9px 14px; background:#fff; border-top:1px solid #dfe4ea; font-size:13px; flex-wrap:wrap; box-shadow:0 -3px 10px rgba(15,23,42,.06); }
+  #printMask .pp-body{ order:1; }
+  #printMask .pp-bar .pp-title{ font-weight:600; }
+  #printMask .pp-bar .pp-note{ color:#6b7280; font-size:12px; margin-left:auto; }
+  #printMask .pp-bar .pp-exit{ margin-left:12px; padding:7px 14px; border-radius:8px; border:1px solid #e2564a;
+    background:#fff; color:#c8342a; font-size:13px; font-weight:600; cursor:pointer; }
+  #printMask .pp-bar .pp-exit:hover{ background:#fdecea; }
+  #printMask .pp-body{ flex:1; overflow:auto; padding:150px 16px 28px; display:flex; flex-direction:column; align-items:center; gap:16px; }
+  #printMask .pp-body .a4-page{ background:#fff; box-shadow:0 3px 12px rgba(15,23,42,.14); }
 
   #impJson{ width:100%; min-height:120px; resize:vertical; border:1px solid var(--panel-border); border-radius:6px; padding:8px 10px; font-size:12.5px; font-family:inherit; background:#fff; color:var(--text); }
   #impJson:focus{ outline:none; border-color:var(--accent); }
@@ -1584,7 +1600,9 @@
     const BY = H? Math.min(1, (top+(Number(dim.sh)|| Math.max(0,(H-top-bot))))/H) : 1;
     // 横向分界梃纵向映射：只有“扇确实没占满主体”时才把梃拉到扇顶/扇底，否则保持元组原位不变
     const vOff = (BY-AY) < 0.999;
-    const mapY = y => (userVert && vOff) ? (y<=0.5? AY : BY) : y;
+    // 全固定窗：横中梃位置按录入的上亮高/下亮高反推（与画布同源，v6.2.140）
+    const _fixMapL = (shp.nSash===0)? fixedHMap(it, dim, H) : null;
+    const mapY = y => _fixMapL? _fixMapL(y) : ((userVert && vOff) ? (y<=0.5? AY : BY) : y);
     // 竖梃下料区间：元组给的 y0/y1；补出下亮时通高竖梃止于扇底那根横梃
     const vMullion = vSegs.map(sg=>{
       let y0=sg.y0, y1=sg.y1;
@@ -1663,7 +1681,9 @@
     // 只有存在“止于横梃的区间竖梃”（T 字）时才按行带分格；其余窗型一律沿用原口径（单行按竖梃切列），零回归
     const hasSegV = vSegs.some(sg=>sg.y0>0.002 || sg.y1<0.998);
     // 横梃分段（部分宽度）窗型：按“竖梃×横梃”网格划分格，相邻格无真实梃则合并成一片（6.2.123 用户核准口径）
-    const hasPartialH = it.h.some(hh=>hh[1]>0.004 || hh[2]<0.996);
+    // v6.2.137（用户 2027-01-02）：全固定窗里的通长横梃也是真中梃——2 号一根、3 号上下两根，
+    // 必须按它把固定玻璃切成上下几片、各出一圈压线；原来走“只有竖梃切列”的口径，横梃没切到玻璃，只出一片整玻璃。
+    const hasPartialH = it.h.some(hh=>hh[1]>0.004 || hh[2]<0.996) || (!(it.open||[]).length && (it.h||[]).length>0);
     if(hasPartialH){
       const vXs=[...new Set((rel?rel.vsegs:vSegs).map(sg=>Math.round(sg.x*1e4)/1e4))].sort((a,b)=>a-b);
       const hYs=[...new Set(it.h.map(hh=>Math.round(mapY(hh[0])*1e4)/1e4))].sort((a,b)=>a-b);
@@ -2050,7 +2070,23 @@
       if(a[5]==null) a[5]=(_ht && _ht[i]!=null)? _ht[i] : null;
       return a;
     });
-    const top=Number(dim.top)||0, bot=Number(dim.bot)||0, sh=Number(dim.sh)||0;
+    let top=Number(dim.top)||0, bot=Number(dim.bot)||0, sh=Number(dim.sh)||0;
+    // 兜底（v6.2.136）：任何重绘入口若把录入的亮高/扇高清掉，窗型拓扑自带的亮子就会整格消失
+    // （表现为切五金类型后"上亮的框压线不见了"）。这里按图库元组把缺项补回默认值，只补空项，不动用户已录的数。
+    try{
+      const _bays=baysOf(it);
+      if(!sh || (_bays.top && !top) || (_bays.bot && !bot) || !Number(dim.H) || !Number(dim.W)){
+        const _d=defaultDimOf(it);
+        if(!sh && _d.sh && !(shapeOf(it).nSash===0 && (it.h||[]).length)) sh=_d.sh;   // 全固定窗不用扇高，位置由亮高反推
+        if(_bays.top && !top) top=_d.top;
+        if(_bays.bot && !bot) bot=_d.bot;
+        if(!Number(dim.H) && _d.H) dim.H=_d.H;
+        if(!Number(dim.W) && _d.W) dim.W=_d.W;
+        if((dim.sw===''||dim.sw==null||!Number(dim.sw)) && _d.sw) dim.sw=_d.sw;
+        // 回写到 dim：下面的 parseLayout 也算固定格（上亮那格的压线环），必须让它拿到同一组数
+        dim.top=top; dim.bot=bot; dim.sh=sh;
+      }
+    }catch(e){}
     const hasUserSh = sh>0 || top>0 || bot>0;
     let a, b;
     if(hasUserSh && Number(dim.H)){ a=top/dim.H; b=(top+sh)/dim.H; }
@@ -2072,7 +2108,10 @@
       } else overflow=true;
     }
     open.forEach(c=>{ c[2]=a; c[3]=b; });
+    // 全固定窗：横中梃位置按亮高反推（与算料同源，v6.2.140）
+    const _fixMapG = (shapeOf(it).nSash===0 && (it.h||[]).length)? fixedHMap(it, dim, Number(dim.H)||0) : null;
     const mapHY = y => {
+      if(_fixMapG) return _fixMapG(y);
       if(!hasUserSh) return y;
       if(y<=0.002) return 0;
       if(y>=0.998) return 1;
@@ -2315,7 +2354,22 @@
         }
       }
       // 纵向分格：连续分格线 + 分界刻度；无亮子的通高单段不重复总高
-      if(dim.H && (effTop>0 || effBot>0)){
+      // v6.2.139：全固定窗（无开启扇）按横中梃分段——2 号一根、3 号两根，标注每段分格高（原来完全不出纵向标注）
+      const fixedBandsY = (shapeOf(curWin).nSash===0 && (hMapped||[]).length)
+        ? [...new Set([0, ...hMapped.map(s=>Math.round(s.yp*1e4)/1e4).filter(y=>y>0.002&&y<0.998), 1])].sort((a,b)=>a-b)
+        : null;
+      if(dim.H && fixedBandsY && fixedBandsY.length>2){
+        const segs=[];
+        for(let i=0;i<fixedBandsY.length-1;i++){
+          const y0=fixedBandsY[i], y1=fixedBandsY[i+1];
+          segs.push([y0,y1,Math.round((y1-y0)*dim.H)]);
+        }
+        const vSide = mirror? 'R' : 'L';
+        const vx = (vSide==='R')? L+IW+bayOff : L-bayOff;
+        dimLabel+=`<line x1="${vx}" y1="${YA}" x2="${vx}" y2="${YB}" stroke="#3a414c" stroke-width="0.9"/>`;
+        [0,...segs.map(s=>s[1])].forEach(py=>{ dimLabel+=vTick(py,vx); });
+        segs.forEach(s=>{ dimLabel+=vLabel(s[0],s[1],s[2],vx,vSide); });
+      } else if(dim.H && (effTop>0 || effBot>0)){
         const yTop=effTop/dim.H, yBody=(effTop+effSH)/dim.H;
         const segs=[];
         if(effTop>0) segs.push([0,yTop,effTop]);
@@ -4106,11 +4160,22 @@
     const top=Number(it.top)||0, sh=Number(it.sh)||0, bot=Number(it.bot)||0;
     const xR= MIR? ox-14 : ox+dw+14;                  // 镜像窗型：纵向分段标注换到另一侧
     const bands=[];
-    if(top>0) bands.push([0,top,'上亮 '+top]);
-    if(sh>0) bands.push([top,top+sh,'扇高 '+sh]);
-    if(bot>0) bands.push([Hmm-bot,Hmm,'下亮 '+bot]);
-    else if(_extra>0) bands.push([Hmm-_extra,Hmm,'下亮 '+_extra]);
-    if(!bands.length) bands.push([0,Hmm,'高 '+Hmm]);
+    // v6.2.139：全固定窗按横中梃分段标注（2 号一根、3 号两根），不再笼统标一整段"扇高"
+    const _fixedYs = (win && !(win.open||[]).length && GMAT && (GMAT.hMapped||[]).length)
+      ? [...new Set([0, ...GMAT.hMapped.map(s=>Math.round(s.yp*1e4)/1e4).filter(y=>y>0.002&&y<0.998), 1])].sort((a,b)=>a-b)
+      : null;
+    if(_fixedYs && _fixedYs.length>2){
+      for(let i=0;i<_fixedYs.length-1;i++){
+        const a=Math.round(_fixedYs[i]*Hmm), b=Math.round(_fixedYs[i+1]*Hmm);
+        bands.push([a,b,'分格 '+(b-a)]);
+      }
+    } else {
+      if(top>0) bands.push([0,top,'上亮 '+top]);
+      if(sh>0) bands.push([top,top+sh,'扇高 '+sh]);
+      if(bot>0) bands.push([Hmm-bot,Hmm,'下亮 '+bot]);
+      else if(_extra>0) bands.push([Hmm-_extra,Hmm,'下亮 '+_extra]);
+      if(!bands.length) bands.push([0,Hmm,'高 '+Hmm]);
+    }
     bands.forEach(([a,b,label])=>{
       const ya=Ymm(a), yb=Ymm(b);
       g+=seg(xR,ya,xR,yb)+seg(xR-6,ya,xR+6,ya)+seg(xR-6,yb,xR+6,yb);
@@ -4237,14 +4302,142 @@
   });
   document.getElementById('outClose').onclick=()=>document.getElementById('outMask').classList.remove('show');
   document.getElementById('outMask').addEventListener('click',e=>{ if(e.target.id==='outMask') e.target.classList.remove('show'); });
+  // 打印 / 导出 PDF（v6.2.136 重做）：在豆包 App、预览 iframe 里 window.print() 会被沙箱拦掉，
+  // 因此改成「能直接打印就直接打印，被嵌入就生成一份独立的可打印 A4 页面」的两条路，保证一定打得出来。
+  function outPrintableDoc(){
+    const sheet=document.getElementById('outSheet');
+    if(!sheet || !sheet.innerHTML.trim()) return '';
+    let css='';
+    document.querySelectorAll('style').forEach(s=>{ css+=s.textContent; });
+    return '<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="app-version" content="6.2.149">'
+      +'<meta name="viewport" content="width=device-width,initial-scale=1">'
+      +'<title>窗型图纸</title><style>'+css+'</style>'
+      +'<style>body{margin:0;padding:0;background:#fff}'
+      +'body.printing-out > *{display:none!important}'
+      +'body.printing-out > #outMask{display:block!important;position:static!important;background:#fff!important;padding:0!important}'
+      +'<style>#docBar{position:fixed;left:22px;bottom:22px;z-index:2147483000;display:block}'
+      +'#docBar .docBtns{display:flex;gap:8px}'
+      +'#docBar #docTipLine{max-width:430px;margin:0 0 8px 2px;font:12px/1.6 system-ui,-apple-system,sans-serif;color:#5b6472;background:rgba(255,255,255,.94);border:1px solid #e3e8ef;border-radius:8px;padding:6px 10px}'
+      +'#docBar button{font:14px/1.6 system-ui,-apple-system,sans-serif;padding:9px 16px;border-radius:9px;border:1px solid #e2564a;background:#fff;color:#c8342a;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(15,23,42,.22)}'
+      +'#docBar button:hover{background:#fdecea}'
+      +'#docBar button.pri{background:#1f6feb;border-color:#1f6feb;color:#fff}'
+      +'#docBar button.pri:hover{background:#1a5fd0}'
+      +'body.printing-out > #docBar{display:block!important;position:fixed!important;left:22px!important;bottom:22px!important;top:auto!important;right:auto!important;z-index:2147483000!important}'
+      +'@media print{#docBar{display:none!important}}'
+      +'</style></head><body class="printing-out"><div id="docBar">'
+      +'<div id="docTipLine">点了没弹出打印对话框？把本页网址或下载的文件用 Chrome / Edge 打开，再按 Ctrl+P</div>'
+      +'<div class="docBtns">'
+      +'<button type="button" class="pri" onclick="docPrint()">打印 / 存 PDF</button>'
+      +'<button type="button" onclick="docClose()">✕ 关闭本页</button>'
+      +'</div>'
+      +'</div><div class="lib-mask show" id="outMask" style="display:block;position:static;background:#fff;padding:0">'
+      +'<div class="lib-modal" style="position:static;width:auto;max-width:none;max-height:none;box-shadow:none;border:0;border-radius:0;background:#fff;overflow:visible">'
+      +'<div class="a4-sheet" style="background:#fff;padding:0">'+sheet.innerHTML+'</div>'
+      +'</div></div>'
+      +'<scr'+'ipt>function docPrint(){'
+      +'  var tip=document.getElementById("docTipLine");'
+      +'  try{window.print()}catch(e){}'
+      +'  if(tip){ tip.textContent="这个内置浏览器不支持直接打印：请把本页网址或下载的文件用 Chrome / Edge 打开，再按 Ctrl+P"; }'
+      +'}'
+      +'function docClose(){ if(window.opener){ try{window.close();}catch(e){} }'
+      +'  if(!window.closed){ try{ if(history.length>1){ history.back(); } }catch(e){} } }'
+      +'</scr'+'ipt></bo'+'dy></html>';   // 拆开写：避免被注入器当成 body 结束标签
+  }
+  // 打印 / 导出 PDF（v6.2.138 再重做）：豆包 App、内置浏览器、预览 iframe 里 window.print() 多半没反应，
+  // 所以点按钮先弹「A4 打印预览」层（看得见、点了一定有反馈），里面给三条真能出图的路径：
+  //   ① 新窗口打开并自动调起打印（最接近系统打印预览）  ② 本页直接调起打印  ③ 下载可打印 HTML
+  let ppBuilt=false;   // v6.2.146 工具条在底部 + A4 自动缩到一屏 + 独立页加打印按钮
+  function buildPrintPreview(){
+    if(ppBuilt) return;
+    const mask=document.createElement('div');
+    mask.id='printMask';
+    mask.innerHTML=''
+      +'<div class="pp-bar">'
+      +'  <span class="pp-title">打印预览（A4）</span>'
+      +'  <button class="mini-btn" id="ppWin" type="button">新窗口打开并打印</button>'
+      +'  <button class="mini-btn" id="ppPrint" type="button">本页直接打印</button>'
+      +'  <button class="mini-btn" id="ppHtml" type="button">下载可打印文件</button>'
+      +'  <button class="mini-btn" id="ppFit" type="button">适应窗口</button>'
+      +'  <span class="pp-note">想把图纸存成 PDF，就在打印对话框里选「另存为 PDF」</span>'
+      +'  <button class="pp-exit" id="ppClose" type="button" title="关闭预览，回到软件界面">✕ 关闭预览</button>'
+      +'</div>'
+      +'<div class="pp-body" id="ppBody"></div>';
+    document.body.appendChild(mask);
+    mask.addEventListener('click',e=>{ if(e.target===mask) mask.classList.remove('show'); });
+    mask.querySelector('#ppClose').onclick=()=>mask.classList.remove('show');
+    mask.querySelector('#ppFit').onclick=e=>{
+      ppFitMode=!ppFitMode; e.target.textContent=ppFitMode?'适应窗口':'原尺寸'; fitPages();
+      if(ppFitMode){ const bd=document.getElementById('ppBody'); if(bd) bd.scrollTop=0; }
+    };
+    mask.querySelector('#ppWin').onclick=()=>{
+      const doc=outPrintableDoc(); if(!doc){ toast('请先生成图纸'); return; }
+      let w=null;
+      try{ w=window.open('','_blank'); }catch(e){ w=null; }
+      if(!w || w.closed){ toast('这个内置浏览器拦了新窗口，请改用「本页直接打印」或「下载可打印文件」'); return; }
+      try{
+        w.document.open();
+        w.document.write(doc.replace('</bo'+'dy>', '<scr'+'ipt>window.addEventListener("load",function(){setTimeout(function(){try{window.print()}catch(e){}},900)});</scr'+'ipt></bo'+'dy>'));
+        w.document.close();
+        toast('已在新窗口打开；若没自动弹打印对话框，点该页右下角「打印 / 存 PDF」');
+      }catch(e){ toast('新窗口写入被拦，请改用「下载可打印文件」'); }
+    };
+    mask.querySelector('#ppPrint').onclick=()=>{
+      const done=()=>{ document.body.classList.remove('printing-out'); window.removeEventListener('afterprint',done); };
+      document.body.classList.add('printing-out');
+      window.addEventListener('afterprint',done);
+      let ok=true; try{ window.print(); }catch(e){ ok=false; }
+      setTimeout(done,120000);
+      toast(ok ? '已调起本页打印；没弹对话框就说明当前内置浏览器不支持，请用「新窗口打开并打印」或「下载可打印文件」'
+               : '当前浏览器不支持本页打印，请用「新窗口打开并打印」或「下载可打印文件」');
+    };
+    mask.querySelector('#ppHtml').onclick=()=>{
+      const doc=outPrintableDoc(); if(!doc){ toast('请先生成图纸'); return; }
+      try{
+        let url='';
+        try{ url=URL.createObjectURL(new Blob([doc],{type:'text/html;charset=utf-8'})); }catch(e){}
+        const a=document.createElement('a');
+        a.href=url||('data:text/html;charset=utf-8,'+encodeURIComponent(doc));
+        a.download='窗型图纸-打印页.html';
+        document.body.appendChild(a); a.click(); a.remove();
+        toast('已下载「窗型图纸-打印页.html」，双击打开后按 Ctrl+P（⌘+P）打印或存 PDF');
+      }catch(e){ toast('这个浏览器不允许下载，请长按预览图另存，或用电脑浏览器打开本页'); }
+    };
+    ppBuilt=true;
+  }
   document.getElementById('outPrint').onclick=()=>{
-    // 打印期间给 body 挂类：只保留图纸页，弹窗标题、排布行、应用本体都不出
-    document.body.classList.add('printing-out');
-    const done=()=>{ document.body.classList.remove('printing-out'); window.removeEventListener('afterprint',done); };
-    window.addEventListener('afterprint',done);
-    setTimeout(()=>{ try{ window.print(); }catch(e){} }, 60);
-    setTimeout(done, 120000);   // 兜底：浏览器不触发 afterprint 时也能恢复
+    const sheet=document.getElementById('outSheet');
+    if(!sheet || !sheet.innerHTML.trim()){ toast('请先生成图纸'); return; }
+    buildPrintPreview();
+    const body=document.getElementById('ppBody');
+    if(!body) return;
+    body.innerHTML='';
+    const pages=sheet.querySelectorAll('.a4-page');
+    const n=Math.max(1,pages.length);
+    const mask=document.getElementById('printMask');
+    const t=mask.querySelector('.pp-title'); if(t) t.textContent='打印预览（A4 · 共 '+n+' 页）';
+    if(pages.length){
+      pages.forEach(p=>body.appendChild(p.cloneNode(true)));
+    }else{
+      body.appendChild(sheet.cloneNode(true));
+    }
+    mask.classList.add('show');
+    body.scrollTop=0;
+    fitPages();
   };
+
+  // 把 A4 缩到一屏能看全（顶端不被宿主浏览器顶栏切掉，也不用滚轮）
+  let ppFitMode=true;
+  function fitPages(){
+    const body=document.getElementById('ppBody'); if(!body) return;
+    const pages=[...body.querySelectorAll('.a4-page')]; if(!pages.length) return;
+    if(!ppFitMode){ pages.forEach(p=>{ p.style.zoom=''; }); return; }
+    const pw=pages[0].offsetWidth, ph=pages[0].offsetHeight;
+    const availW=body.clientWidth-32, availH=body.clientHeight-96;
+    if(!pw||!ph||availW<=0) return;
+    const s=Math.min(availW/pw, availH/ph, 1);
+    pages.forEach(p=>{ p.style.zoom=String(Math.round(s*1000)/1000); });
+  }
+  window.addEventListener('resize',function(){ const m=document.getElementById('printMask'); if(m&&m.classList.contains('show')) fitPages(); });
 
   document.getElementById('btnNewProject').onclick=openNewProject;
   renderProjectSelect(); renderProjectList();
@@ -4270,9 +4463,57 @@
     return { top: o[2]>0.02, bot: o[3]<0.98 };
   }
   let bayWarning='';   // 亮高/扇高超窗高提示（保存时弹出）
+  // 全固定窗（无开启扇）的横中梃纵坐标映射（v6.2.140，用户口径：用上亮高/下亮高反推）：
+  //   上亮高 → 定最上面那根横中梃；下亮高 → 定最下面那根；中间根按原图比例在首末之间线性插值
+  //   1 根横中梃时只填一个即可，另一个亮高由「窗高 − 该亮高」自动反推
+  function fixedHMap(it, dim, H){
+    const h=(it&&it.h)||[];
+    if(!h.length || !H) return null;
+    // 同一高度的多段（被竖梃打断的同一根横中梃）按一根算，避免左右两半被拉到不同高度
+    const base=[...new Set(h.map(x=>Math.round(x[0]*1e4)/1e4).map(Number))].sort((a,b)=>a-b);
+    const topV=Number(dim&&dim.top)||0, botV=Number(dim&&dim.bot)||0;
+    if(!topV && !botV) return null;
+    const k=base.length, ys=base.slice();
+    const c01=v=>Math.min(0.985,Math.max(0.015,v));
+    if(topV) ys[0]=c01(topV/H);
+    if(botV) ys[k-1]=c01(1-botV/H);
+    if(k>2){
+      const y0=base[0], yN=base[k-1], t0=ys[0], tN=ys[k-1];
+      for(let i=1;i<k-1;i++){
+        const t=(base[i]-y0)/((yN-y0)||1);
+        ys[i]=t0+(tN-t0)*t;
+      }
+    }
+    // 原 y → 新 y：按最近的原始分段位置对应，保证 it.h 里的顺序不打乱
+    return y=>{
+      let bi=0, bd=1e9;
+      base.forEach((v,i)=>{ const d=Math.abs(v-y); if(d<bd){ bd=d; bi=i; } });
+      return bd<0.02? ys[bi] : y;
+    };
+  }
   function calcBays(){
     const H=dim.H||0;
     let sh=Number(document.getElementById('inpH2').value)||0;
+    const shp=shapeOf(curWin);
+    // 全固定窗：没有扇，横中梃位置直接吃「上亮高 / 下亮高」录入值（1 根横梃时两者互推）
+    if(curWin && shp.nSash===0 && (curWin.h||[]).length){
+      const k=[...new Set((curWin.h||[]).map(x=>Math.round(x[0]*1e4)))].length;   // 按不同高度算根数
+      let top=Number(document.getElementById('inpTop').value)||0;
+      let bot=Number(document.getElementById('inpBot').value)||0;
+      if(k===1){
+        // 只有一根横中梃：以上亮高为准，下亮高自动 = 窗高 − 上亮高；没填上亮高才用下亮高反推上亮
+        if(top>0) bot=Math.max(0,H-top);
+        else if(bot>0) top=Math.max(0,H-bot);
+      }
+      bayWarning='';
+      if(H>0 && top+bot>H) bayWarning='上亮 '+top+' + 下亮 '+bot+' = '+(top+bot)+' 超过窗高 '+H+'，请核对（数值按你输入保留，未做压缩）';
+      dim.sh='';
+      dim.top=top; dim.bot=bot;
+      document.getElementById('inpH2').value='';
+      document.getElementById('inpTop').value=top||'';
+      document.getElementById('inpBot').value=bot||'';
+      return;
+    }
     const bays=baysOf(curWin);
     let top=bays.top? (Number(document.getElementById('inpTop').value)||0) : 0;
     let bot=bays.bot? (Number(document.getElementById('inpBot').value)||0) : 0;
@@ -4438,8 +4679,10 @@
     // 分格尺寸一律允许手填：有开启扇就能填扇高，亮高字段按窗型显示但不禁用
     document.getElementById('inpH2').disabled=!(shp.nSash>=1);
     const fieldTop=document.getElementById('fieldTop'), fieldBot=document.getElementById('fieldBot');
-    fieldTop.style.display=(bays.top||shp.nSash>=1)?'':'none';
-    fieldBot.style.display=(bays.bot||shp.nSash>=1)?'':'none';
+    // 全固定窗也开放亮高：用上亮高/下亮高反推横中梃位置（v6.2.140 用户口径）
+    const isFixed=(shp.nSash===0 && curWin && (curWin.h||[]).length>0);
+    fieldTop.style.display=(bays.top||shp.nSash>=1||isFixed)?'':'none';
+    fieldBot.style.display=(bays.bot||shp.nSash>=1||isFixed)?'':'none';
     ['inpTop','inpBot'].forEach(id=>{ const e=document.getElementById(id); if(e) e.disabled=false; });
   }
   function refreshAfterInput(){
