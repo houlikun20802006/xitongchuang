@@ -4409,11 +4409,19 @@
     const nc=(typeof nextCode==='function')?nextCode():'';
     document.getElementById('inpCode').value=nc;
     dim.code=nc;
-    document.getElementById('inpSW').value='';
-    document.getElementById('inpH2').value='';
-    document.getElementById('inpTop').value='';
-    document.getElementById('inpBot').value='';
-    dim.sw=''; dim.sh=''; dim.top=''; dim.bot='';
+    // 关键修复（v6.2.135）：画布上还显示着窗型时，不能把分格尺寸从 dim 里清空——
+    // 否则任何后续重绘（切五金类型、改参数、改樘数…）都会按"没有上亮/没有扇高"重算，
+    // 上亮的框压线与横梃会凭空消失，再切回平开五金也回不来。这里保留已保存的尺寸，只换编号。
+    if(!curWin){
+      document.getElementById('inpSW').value='';
+      document.getElementById('inpH2').value='';
+      document.getElementById('inpTop').value='';
+      document.getElementById('inpBot').value='';
+      dim.sw=''; dim.sh=''; dim.top=''; dim.bot='';
+    } else {
+      const keep=(id,v)=>{ const el=document.getElementById(id); if(el) el.value=(v===''||v==null)?'':v; };
+      keep('inpSW', dim.sw); keep('inpH2', dim.sh); keep('inpTop', dim.top); keep('inpBot', dim.bot);
+    }
     syncFieldState();
     document.getElementById('inpCode').focus();
   }
