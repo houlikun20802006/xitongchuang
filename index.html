@@ -172,9 +172,9 @@
     color:#2b3340; overflow:hidden; }
   .out-dhead{ font-weight:600; font-size:9px; color:#3a414c; margin-bottom:2px;
     border-bottom:1px solid #e3e7ec; padding-bottom:2px; white-space:nowrap; }
-  .out-dgroup{ font-size:10px; font-weight:600; color:#37414d; margin:4px 0 1px; padding-left:2px; }
+  .out-dgroup{ font-size:9.5px; font-weight:600; color:#5b6673; background:#f1f3f6; margin:5px 0 1px; padding:1px 3px; border-radius:2px; }
   .out-dgroup:first-child{ margin-top:0; }
-  .out-drow{ display:flex; justify-content:space-between; gap:4px; }
+  .out-drow{ display:flex; justify-content:space-between; gap:4px; padding:0 2px 0 6px; }
   .out-drow span:first-child{ color:#4a5563; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .out-drow span:last-child{ font-variant-numeric:tabular-nums; white-space:nowrap; }
   /* A4 图框标题栏 */
@@ -4119,24 +4119,33 @@
     // 右下角：型材下料明细（缩略图右侧），按 框/中梃/开启扇/窗框压线/扇压线 分组显示（用户 2027-01-02 定）
     // 图纸下料表（用户 2027-01-02 口径）：
     //   ① 压线全部不出现在图纸下料表（窗框压线、扇压线都不显示，只在算料里算）；
-    //   ② 按横/竖直接分组——横框 / 竖框 / 横梃 / 竖梃 / 横扇 / 竖扇，
-    //      分组名已经带方向，行内不再重复“横/竖”字样，避免“上/下框·横”这种重复说明。
+    //   ② 两级分组：父级浅灰底条 = 框型材 / 中梃 / 扇型材，子行 = 横框·竖框 / 横中梃·竖中梃 / 横扇·竖扇，
+    //      右侧对应长度×根数，不再出现“上/下框·横”这种重复说明。
     const det=it.detail||[];
-    const DET_NAME={5801:'框料',5803:'中梃',5802:'开启扇料'};
-    const DET_GROUP={ '5801|横':'横框','5801|竖':'竖框','5801|弧':'弧框',
-                      '5803|横':'横梃','5803|竖':'竖梃','5803|弧':'弧梃',
-                      '5802|横':'横扇','5802|竖':'竖扇','5802|弧':'弧扇' };
-    const DET_ORDER=['横框','竖框','弧框','横梃','竖梃','弧梃','横扇','竖扇','弧扇'];
     const bucket={};
+    const DET_PARENT={5801:'框型材',5803:'中梃',5802:'扇型材'};
+    const DET_CHILD={ '5801|横':'横框','5801|竖':'竖框','5801|弧':'弧框',
+                      '5803|横':'横中梃','5803|竖':'竖中梃','5803|弧':'弧中梃',
+                      '5802|横':'横扇','5802|竖':'竖扇','5802|弧':'弧扇' };
+    const DET_FALLBACK={5801:'竖框',5803:'竖中梃',5802:'竖扇'};
+    const ORIENT_ORDER=['横','竖','弧'];
     det.forEach(d=>{
-      if(d.code==='5805') return;                                   // 压线：不显示
-      const g=DET_GROUP[d.code+'|'+(d.orient||'')]||(d.code==='5803'?'竖梃':(d.code==='5802'?'竖扇':'竖框'));
-      (bucket[g]=bucket[g]||[]).push({label:DET_NAME[d.code]||d.name,len:d.len,qty:d.qty});
+      if(d.code==='5805') return;                                    // 压线：不进下料表
+      if(!DET_PARENT[d.code]) return;
+      if(!bucket[d.code]) bucket[d.code]={rows:[],seen:{}};
+      const ori=(ORIENT_ORDER.indexOf(d.orient)>=0? d.orient : '竖');
+      const key=ori+'|'+Math.round(d.len)+'|'+d.qty;
+      if(bucket[d.code].seen[key]) return;
+      bucket[d.code].seen[key]=1;
+      bucket[d.code].rows.push({ori,len:d.len,qty:d.qty});
     });
-    const rows=DET_ORDER.filter(g=>bucket[g]&&bucket[g].length).map(g=>
-      `<div class="out-dgroup">${g}</div>`+bucket[g].map(d=>
-        `<div class="out-drow"><span>${d.label}</span><span>${Math.round(d.len)}×${d.qty}</span></div>`).join('')
-    ).join('');
+    const rows=['5801','5803','5802'].filter(c=>bucket[c]&&bucket[c].rows.length).map(c=>{
+      const g=bucket[c];
+      const body=g.rows
+        .sort((a,b)=>ORIENT_ORDER.indexOf(a.ori)-ORIENT_ORDER.indexOf(b.ori)||b.len-a.len)
+        .map(d=>`<div class="out-drow"><span>${DET_CHILD[c+'|'+d.ori]||DET_FALLBACK[c]}</span><span>${Math.round(d.len)}×${d.qty}</span></div>`).join('');
+      return `<div class="out-dgroup">${DET_PARENT[c]}</div>`+body;
+    }).join('');
     if(cust){
       return `<div class="out-cell solo">
         <div class="out-draw">
