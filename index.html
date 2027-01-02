@@ -1994,7 +1994,171 @@
   };
   renderBill();
 
+  // ===== 单一几何模型（6.2.124）：图库缩略图与主画布共用同一份几何，杜绝两处不一致 =====
+  // 导入时的默认尺寸（与 importWin 完全同口径），图库预览按它出图，所见即所录
+  function defaultDimOf(it){
+    const sz=(typeof WIN_SIZE!=='undefined'&&WIN_SIZE[it.id])?WIN_SIZE[it.id]:[2000,1500];
+    const W=sz[0], H=sz[1];
+    const o0=(it.open&&it.open[0])?it.open[0]:[0,1,0,1];
+    const bays=baysOf(it);
+    const top=bays.top? Math.round(o0[2]*H):0;
+    const bot=bays.bot? Math.round((1-o0[3])*H):0;
+    const sw=(it.open&&it.open.length)? Math.round((o0[1]-o0[0])*W) : 0;
+    return { W, H, sw, sh:Math.max(0,H-top-bot), top, bot, qty:1 };
+  }
+  // 项目窗型条目（图纸/报表用）自身的尺寸：优先取条目上已保存的录入值，缺项回落到图库默认尺寸
+  function dimOfItem(it, base){
+    const d=defaultDimOf(base||it);
+    const pick=(v,fb)=>((v===undefined||v===null||v==='')?fb:Number(v));
+    const W=pick(it.W,d.W)||d.W, H=pick(it.H,d.H)||d.H;
+    const top=pick(it.top,d.top)||0, bot=pick(it.bot,d.bot)||0;
+    const shRaw=pick(it.sh,d.sh)||0;
+    const sw=pick(it.sw,d.sw)||0;
+    const sh=shRaw>0? shRaw : Math.max(0,H-top-bot);
+    return { W, H, sw, sh, top, bot, qty:pick(it.qty,1) };
+  }
+  // 归一化几何：竖梃分段 / 横梃分段（含 T 字通长）/ 开启扇区间 / 固定格区域
+  function geomModel(it, dim){
+    const Wmm=Number(dim.W)||520, Hmm=Number(dim.H)||380;
+    let vSegs = vSegsOf(it.v);
+    const hRaw = it.h||[];
+    let open = (it.open||[]).map(c=>c.slice());
+    const top=Number(dim.top)||0, bot=Number(dim.bot)||0, sh=Number(dim.sh)||0;
+    const hasUserSh = sh>0 || top>0 || bot>0;
+    let a, b;
+    if(hasUserSh && Number(dim.H)){ a=top/dim.H; b=(top+sh)/dim.H; }
+    else { const o0=open[0]||[0,0,0,1]; a=o0[2]; b=o0[3]; }
+    const nS=shapeOf(it).nSash;
+    let overflow=false;
+    if(dim.sw && dim.W && nS===1){
+      const s=open[0], sw=Math.min(Number(dim.sw), Wmm), pw=sw/Wmm;
+      const setVX=nx=> vSegs = vSegs.length? vSegs.map(sg=>({x:nx,y0:sg.y0,y1:sg.y1})) : [{x:nx,y0:0,y1:1}];
+      if(pw>=0.999){ vSegs=[]; open=[[0,1,a,b]]; }
+      else if(nearK(s[0])){ setVX(pw); open=[[0,pw,a,b]]; }
+      else { setVX(1-pw); open=[[1-pw,1,a,b]]; }
+    }
+    if(dim.sw && dim.W && nS>=2){
+      const rel=relayoutSashX(it, dim);
+      if(rel){
+        open.forEach((c,i)=>{ c[0]=rel.sashX[i][0]; c[1]=rel.sashX[i][1]; });
+        vSegs=rel.vsegs.map(sg=>({x:sg.x, y0:sg.y0, y1:sg.y1}));
+      } else overflow=true;
+    }
+    open.forEach(c=>{ c[2]=a; c[3]=b; });
+    const mapHY = y => {
+      if(!hasUserSh) return y;
+      if(y<=0.002) return 0;
+      if(y>=0.998) return 1;
+      if(y<=0.5) return (a>0.002? a : y);
+      return (b<0.998? b : y);
+    };
+    let hMapped=hRaw.map(seg=>({x0:seg[1],x1:seg[2], yp: mapHY(seg[0])}));
+    if(hasUserSh && !hRaw.length && b<0.998 && b>0.002) hMapped=hMapped.concat([{x0:0,x1:1,yp:b,thru:true}]);
+    let fixeds=[];
+    try{ fixeds = (parseLayout(it, dim).fixedRects)||[]; }catch(e){ fixeds=[]; }
+    return { Wmm, Hmm, vSegs, open, hMapped, fixeds, a, b, top, bot, sh, hasUserSh, overflow, mirror:!!it.mirror };
+  }
+
   // ===== 画布绘制：按当前选中窗型 + 外包尺寸画框 / 梃 / 开启扇 =====
+  // ===== 图元级单一来源（6.2.124）：框/梃/扇/压线/45°拼角/开启符号，画布与图库缩略图共用 =====
+  // 输出坐标一律归一化 [0,1]；毫米偏移折算时统一走 sx/sy，缩略图传 minX/minY 保证双线可见
+  function geomPrims(GM, opt){
+    opt=opt||{};
+    const P0=(typeof profiles!=='undefined'&&profiles[0])||{frame:31,mullion:27,sash:47,beadH:22,lap:5};
+    const FA=P0.frame, FB2=P0.mullion/2, SC=P0.sash, BEAD=P0.beadH||22, LAP=P0.lap||5;
+    let gap=3; try{ gap=Number(fp('glassGap'))||3; }catch(e){ gap=3; }
+    const Wmm=GM.Wmm||1, Hmm=GM.Hmm||1;
+    const sx=mm=>Math.max(opt.minX||0, mm/Wmm), sy=mm=>Math.max(opt.minY||0, mm/Hmm);
+    const out=[];
+    const L=(x1,y1,x2,y2,cls)=>out.push({t:'l',x1,y1,x2,y2,cls:cls||'edge'});
+    const box=(x0,y0,x1,y1,cls)=>{ if(x1-x0<=0.0005||y1-y0<=0.0005) return;
+      L(x0,y0,x1,y0,cls); L(x1,y0,x1,y1,cls); L(x1,y1,x0,y1,cls); L(x0,y1,x0,y0,cls); };
+    const fAx=sx(FA), fAy=sy(FA);
+    // 框：内线（框小面 A）+ 四角 45° 拼角斜线
+    box(fAx, fAy, 1-fAx, 1-fAy, 'edge');
+    L(0,0,fAx,fAy,'edge'); L(1,0,1-fAx,fAy,'edge'); L(0,1,fAx,1-fAy,'edge'); L(1,1,1-fAx,1-fAy,'edge');
+    // 横梃清单；录入上亮/下亮/扇高后若元组里没有对应分界，补一条通长横线，保证三处图纸都完整
+    let hList=(GM.hMapped||[]).slice();
+    if(GM.hasUserSh){
+      [GM.a,GM.b].forEach(yy=>{
+        if(yy>0.004 && yy<0.996 && !hList.some(sg=>Math.abs(sg.yp-yy)<0.006))
+          hList.push({x0:0,x1:1,yp:yy,thru:true});
+      });
+    }
+    const hYs=hList.map(sg=>sg.yp);
+    // 竖梃端点：贴框收框内线，遇横梃收其近端面，无横梃才通到元组端点
+    const vEnd=(r,isTop)=>{
+      if(r<=0.002) return fAy;
+      if(r>=0.998) return 1-fAy;
+      const hy=hYs.find(hh=>Math.abs(hh-r)<0.012);
+      if(hy!=null) return isTop? hy-sy(FB2) : hy+sy(FB2);
+      return r;
+    };
+    (GM.vSegs||[]).forEach(sg=>{
+      const xa=sg.x-sx(FB2), xb=sg.x+sx(FB2), ya=vEnd(sg.y0,true), yb=vEnd(sg.y1,false);
+      if(yb-ya>0.001){ L(xa,ya,xa,yb,'edge'); L(xb,ya,xb,yb,'edge'); }
+    });
+    // 横梃：十字交叉在竖梃处断开（竖梃通长），T 字则横梃通长
+    hList.forEach(seg=>{
+      const vCut=(GM.vSegs||[]).filter(sg=>sg.y0<seg.yp-0.002 && sg.y1>seg.yp+0.002).map(sg=>sg.x);
+      const cuts= seg.thru ? [seg.x0, seg.x1]
+        : [seg.x0, ...vCut.filter(q=>q>seg.x0+0.001&&q<seg.x1-0.001), seg.x1].sort((m,n)=>m-n);
+      const ya=seg.yp-sy(FB2), yb=seg.yp+sy(FB2);
+      for(let i=0;i<cuts.length-1;i++){
+        const a0=cuts[i], b0=cuts[i+1];
+        let x0=a0, x1=b0;
+        if(a0<=0.002) x0=fAx; else {
+          const vm=(GM.vSegs||[]).find(sg=>Math.abs(sg.x-a0)<0.006 && sg.y0<=seg.yp+0.002 && sg.y1>=seg.yp-0.002);
+          if(vm) x0=a0+sx(FB2);
+        }
+        if(b0>=0.998) x1=1-fAx; else {
+          const vm=(GM.vSegs||[]).find(sg=>Math.abs(sg.x-b0)<0.006 && sg.y0<=seg.yp+0.002 && sg.y1>=seg.yp-0.002);
+          if(vm) x1=b0-sx(FB2);
+        }
+        if(x1-x0>0.001){ L(x0,ya,x1,ya,'edge'); L(x0,yb,x1,yb,'edge'); }
+      }
+    });
+    // 固定格：玻璃线 + 压线（横压线通长到框/梃内面，竖压线两端各让 1 个压线高 beadH）
+    (GM.fixeds||[]).forEach(fr=>{
+      const fx0=fr[0], fx1=fr[1], fy0=fr[2], fy1=fr[3];
+      const inL=(fx0<=0.002? fAx : sx(FB2)), inR=(fx1>=0.998? fAx : sx(FB2));
+      const inT=(fy0<=0.002? fAy : sy(FB2)), inB=(fy1>=0.998? fAy : sy(FB2));
+      const gL=fx0+inL+sx(gap), gR=fx1-inR-sx(gap), gT=fy0+inT+sy(gap), gB=fy1-inB-sy(gap);
+      if(gR-gL<=0.001||gB-gT<=0.001) return;
+      box(gL,gT,gR,gB,'glass');                       // 玻璃边线
+      const oL=fx0+inL, oR=fx1-inR;                    // 框/梃内面
+      const bTop=gT-sy(BEAD), bBot=gB+sy(BEAD);
+      L(oL,bTop,oR,bTop,'glass'); L(oL,bBot,oR,bBot,'glass');   // 横压线：通长
+      L(gL-sx(BEAD),gT,gL-sx(BEAD),gB,'glass');                 // 竖压线：两端各让 beadH
+      L(gR+sx(BEAD),gT,gR+sx(BEAD),gB,'glass');
+    });
+    // 开启扇：扇框双线 + 45° 拼角 + 扇压线内边线；开启折线连接压线内边的角点与中点
+    (GM.open||[]).forEach(c=>{
+      const so=(c[0]<=0.002?FA:FB2)+LAP+1, eo=(c[1]>=0.998?FA:FB2)+LAP+1;
+      const to=(c[2]<=0.002?FA:FB2)+LAP+1, bo=(c[3]>=0.998?FA:FB2)+LAP+1;
+      const ox0=c[0]+sx(so), ox1=c[1]-sx(eo), oy0=c[2]+sy(to), oy1=c[3]-sy(bo);
+      if(ox1-ox0<=0.001||oy1-oy0<=0.001) return;
+      box(ox0,oy0,ox1,oy1,'edge');
+      let ix0=ox0+sx(SC), ix1=ox1-sx(SC), iy0=oy0+sy(SC), iy1=oy1-sy(SC);
+      if(ix1-ix0>0.001&&iy1-iy0>0.001){
+        box(ix0,iy0,ix1,iy1,'edge');
+        L(ox0,oy0,ix0,iy0,'edge'); L(ox1,oy0,ix1,iy0,'edge'); L(ox0,oy1,ix0,iy1,'edge'); L(ox1,oy1,ix1,iy1,'edge');
+      } else { ix0=ox0; ix1=ox1; iy0=oy0; iy1=oy1; }
+      // 扇压线内边（最内侧边线）：扇框内线再内缩一个压线高
+      let bx0=ix0+sx(BEAD), bx1=ix1-sx(BEAD), by0=iy0+sy(BEAD), by1=iy1-sy(BEAD);
+      if(bx1-bx0>0.001&&by1-by0>0.001){ box(bx0,by0,bx1,by1,'glass'); }
+      else { bx0=ix0; bx1=ix1; by0=iy0; by1=iy1; }
+      const TL=[bx0,by0], TR=[bx1,by0], BL=[bx0,by1];
+      const P=[(bx0+bx1)/2, by1];
+      const right=(c[0]+c[1])/2 > 0.5;
+      const M= right? [bx1,(by0+by1)/2] : [bx0,(by0+by1)/2];
+      if(right){ L(M[0],M[1],TL[0],TL[1],'sym'); L(M[0],M[1],BL[0],BL[1],'sym'); }
+      else     { L(M[0],M[1],TR[0],TR[1],'sym'); L(M[0],M[1],BL[0],BL[1],'sym'); }
+      L(P[0],P[1],TL[0],TL[1],'sym'); L(P[0],P[1],TR[0],TR[1],'sym');
+    });
+    return out;
+  }
+
   function drawCanvas(){
     const svg=document.getElementById('winSvg'); if(!svg) return;
     if(draft.mode){ renderDraft(); return; }
@@ -2005,122 +2169,29 @@
     // 按实际毫米尺寸 1:1 绘制（1px=1mm），窗型在画布内居中；大窗型用缩放/平移查看
     const Wmm=Number(dim.W)||520, Hmm=Number(dim.H)||380;
     const L=(800-Wmm)/2, T=(520-Hmm)/2, IW=Wmm, IH=Hmm;
-    let vSegs = curWin? vSegsOf(curWin.v) : [{x:0.308,y0:0,y1:1}];
-    const hRaw = curWin?curWin.h:[[0,0.308,0.21,1],[0,0.308,0.658,1]];
-    let open= curWin?curWin.open.map(c=>c.slice()):[[0,0.308,0.21,0.658]];
-    const mirror=curWin?curWin.mirror:false;
-    // 纵向区间：上亮 top → 主体扇高 sh → 下亮 bot（比例 a 顶 / b 底）
-    const top=Number(dim.top)||0, bot=Number(dim.bot)||0, sh=Number(dim.sh)||0;
-    const hasUserSh = sh>0 || top>0 || bot>0;
-    let a, b;
-    if(hasUserSh && dim.H){
-      a=top/dim.H; b=(top+sh)/dim.H;
-    } else {
-      // 未录入扇高/亮高：沿用元组原图扇区间，扇框与虚线只落在原图扇格内，不贯穿亮子
-      const o0=open[0]||[0,0,0,1];
-      a=o0[2]; b=o0[3];
-    }
-    // 录入扇宽后：单扇窗竖梃与扇框按 扇宽/窗宽 定位，固定格宽=窗宽−扇宽
-    if(curWin && dim.sw && dim.W && shapeOf(curWin).nSash===1){
-      const s=open[0], sw=Math.min(Number(dim.sw), Wmm), pw=sw/Wmm;
-      // 改竖梃 x 位置时保留元组给的纵向区间（区间竖梃不能被改回通高）
-      const setVX=nx=> vSegs = vSegs.length? vSegs.map(sg=>({x:nx,y0:sg.y0,y1:sg.y1})) : [{x:nx,y0:0,y1:1}];
-      if(pw>=0.999){ vSegs=[]; open=[[0,1,a,b]]; }    // 满宽扇：不再额外画竖梃
-      else if(nearK(s[0])){ setVX(pw); open=[[0,pw,a,b]]; }
-      else { setVX(1-pw); open=[[1-pw,1,a,b]]; }
-    }
-    // 录入扇宽后：多扇窗（等宽扇）各扇按录入扇宽重排，所见即所录（6.2.121 用户定）
-    // 规则：模板里相邻的扇串成链；链贴左右框的从框边排，两端都贴框的居中；链宽=扇数×扇宽；
-    //       放不下（总宽>窗宽）只提示不钳改，画布回退原图比例，算料仍按录入值；
-    //       竖梃跟着扇边走：原竖梃在扇边上的移到新扇边，固定格内的不动，新增扇间/扇-固定边界补竖梃
-    if(curWin && dim.sw && dim.W && shapeOf(curWin).nSash>=2){
-      const rel=relayoutSashX(curWin, dim);
-      if(rel){
-        open.forEach((c,i)=>{ c[0]=rel.sashX[i][0]; c[1]=rel.sashX[i][1]; });
-        vSegs=rel.vsegs.map(sg=>({x:sg.x, y0:sg.y0, y1:sg.y1}));
-      } else {
-        toast('提示：扇宽×扇数超出窗宽，画布按原图比例显示，算料仍按录入值');
-      }
-    }
-    // 扇框纵向压到主体区间 [a,b]，扇高变化时扇框上下边跟随
-    open.forEach(c=>{ c[2]=a; c[3]=b; });
-    // 元组横梃：未录入沿用原图比例；已录入时原图偏上(seg0≤0.5)的分界梃对齐扇顶 a、偏下的对齐扇底 b，避免与扇框边界重复出梃
-    const mapHY = y => {
-      if(!hasUserSh) return y;
-      if(y<=0.002) return 0;                       // 贴框顶：不动
-      if(y>=0.998) return 1;                       // 贴框底：不动
-      if(y<=0.5) return (a>0.002? a : y);          // 偏上的分界梃对齐扇顶（有上亮时）
-      return (b<0.998? b : y);                     // 偏下的分界梃对齐扇底，扇占满主体时不动
-    };
-    let hMapped=hRaw.map(seg=>({x0:seg[1],x1:seg[2], yp: mapHY(seg[0])}));
-    // 扇高录入小于整高、窗型又没自带分界梃：扇底补一条通宽横梃（多出来的部分是下方固定玻璃）
-    if(hasUserSh && !hRaw.length && b<0.998 && b>0.002) hMapped=hMapped.concat([{x0:0,x1:1,yp:b,thru:true}]);
-    // ===== 双线画法（6.2.123，CAD 同款）：框/中梃/扇/压线均画内外两条细轮廓线 =====
-    // 宽度取型材表真实小面参数：A 框小面 / B 梃小面(双线±B/2) / C 扇小面(扇框面宽) / beadH 压线高 / E 搭接；
-    // 偏移在模型空间按毫米计算（画布 1px=1mm），线宽固定细线，不随缩放反向补偿
-    const P0=(typeof profiles!=='undefined'&&profiles[0])||{frame:31,mullion:27,sash:47,beadH:22,lap:5};
-    const FA=P0.frame, FB2=P0.mullion/2, SC=P0.sash, BEAD=P0.beadH||22, LAP=P0.lap||5;
+    // 几何全部来自单一模型 geomModel（与图库缩略图同源）
+    const GM=geomModel(curWin, dim);
+    const vSegs=GM.vSegs, open=GM.open, hMapped=GM.hMapped, mirror=GM.mirror;
+    const a=GM.a, b=GM.b, hasUserSh=GM.hasUserSh, top=GM.top, bot=GM.bot, sh=GM.sh;
+    if(GM.overflow) toast('提示：扇宽×扇数超出窗宽，画布按原图比例显示，算料仍按录入值');
+    // ===== 双线画法（图元统一取自 geomPrims，与图库缩略图同源）=====
     let g='';
     g+=`<rect x="${L}" y="${T}" width="${IW}" height="${IH}" fill="#dff0f2" fill-opacity=".35" stroke="#000000" stroke-width="2.2" vector-effect="non-scaling-stroke"/>`;
     const mmX=r=>L+IW*r, mmY=r=>T+IH*r;
-    const gLn=(x1,y1,x2,y2,w)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#1a1f26" stroke-width="${w||1.3}" vector-effect="non-scaling-stroke"/>`;
-    const gRectPx=(x0,y0,x1,y1,w)=>gLn(x0,y0,x1,y0,w)+gLn(x1,y0,x1,y1,w)+gLn(x1,y1,x0,y1,w)+gLn(x0,y1,x0,y0,w);
-    // 框内线（框双线内轮廓，端点收口均贴 A 面）
-    g+=gRectPx(mmX(0)+FA, mmY(0)+FA, mmX(1)-FA, mmY(1)-FA);
-    // 固定格压线/玻璃线：按二维分格区域每边内缩（框侧 A+压线高，梃侧 B/2+压线高），区域与算料同源
-    const layG = curWin? parseLayout(curWin, dim) : null;
-    if(layG && layG.fixedRects){
-      layG.fixedRects.forEach(([fx0,fx1,fy0,fy1])=>{
-        const inL=(fx0<=0.002?FA:FB2)+BEAD, inR=(fx1>=0.998?FA:FB2)+BEAD;
-        const inT=(fy0<=0.002?FA:FB2)+BEAD, inB=(fy1>=0.998?FA:FB2)+BEAD;
-        const gx0=mmX(fx0)+inL, gx1=mmX(fx1)-inR, gy0=mmY(fy0)+inT, gy1=mmY(fy1)-inB;
-        if(gx1-gx0>4 && gy1-gy0>4) g+=`<rect x="${gx0}" y="${gy0}" width="${gx1-gx0}" height="${gy1-gy0}" fill="none" stroke="#1a1f26" stroke-width="1.1" vector-effect="non-scaling-stroke"/>`;
-      });
-    }
-    // 竖梃端点纵向映射：录入上/下亮或扇高时，mid 端对齐扇顶 a / 扇底 b（与元组横梃同口径）
-    const myYv = y => hasUserSh ? (y<=0.002? (a>0.002? a : 0) : (y>=0.998? 1 : (y<=0.5? (a>0.002? a : y) : (b<0.998? b : y)))) : y;
-    const vSegsM = vSegs.map(sg=>({x:sg.x, y0:myYv(sg.y0), y1:myYv(sg.y1)}));
-    const hYsM=hMapped.map(seg=>seg.yp);
-    // 竖梃双线：±B/2；端点贴框收框内线、贴横梃收其近端面（CAD 口径：竖梃止于横梃近面）
-    const vEnd=(r,isTop)=>{
-      if(r<=0.002) return mmY(0)+FA;
-      if(r>=0.998) return mmY(1)-FA;
-      const hy=hYsM.find(hh=>Math.abs(hh-r)<0.012);
-      if(hy!=null) return isTop? mmY(hy)-FB2 : mmY(hy)+FB2;
-      return mmY(r);
-    };
-    vSegsM.forEach(sg=>{
-      const xa=mmX(sg.x)-FB2, xb=mmX(sg.x)+FB2;
-      const ya=vEnd(sg.y0,true), yb=vEnd(sg.y1,false);
-      if(yb-ya>1) g+=gLn(xa,ya,xa,yb)+gLn(xb,ya,xb,yb);
+    // 开启扇底色（压住下面的固定格线）
+    (GM.open||[]).forEach(c=>{
+      const P0=(typeof profiles!=='undefined'&&profiles[0])||{frame:31,mullion:27,sash:47,beadH:22,lap:5};
+      const FA0=P0.frame, FB20=P0.mullion/2, LAP0=P0.lap||5;
+      const so=(c[0]<=0.002?FA0:FB20)+LAP0+1, eo=(c[1]>=0.998?FA0:FB20)+LAP0+1;
+      const to=(c[2]<=0.002?FA0:FB20)+LAP0+1, bo=(c[3]>=0.998?FA0:FB20)+LAP0+1;
+      const x0=mmX(c[0])+so, x1=mmX(c[1])-eo, y0=mmY(c[2])+to, y1=mmY(c[3])-bo;
+      if(x1-x0>0&&y1-y0>0) g+=`<rect x="${x0}" y="${y0}" width="${x1-x0}" height="${y1-y0}" fill="#ffffff" fill-opacity=".22" stroke="none"/>`;
     });
-    // 横梃双线：±B/2；端点贴框收框内线，竖梃交叉/分段端收竖梃近端面
-    hMapped.forEach(seg=>{
-      const vCut=vSegsM.filter(sg=>sg.y0<seg.yp-0.002 && sg.y1>seg.yp+0.002).map(sg=>sg.x);
-      const cuts= seg.thru ? [seg.x0, seg.x1] : [seg.x0, ...vCut.filter(p=>p>seg.x0+0.001 && p<seg.x1-0.001), seg.x1].sort((m,n)=>m-n);
-      const ya=mmY(seg.yp)-FB2, yb=mmY(seg.yp)+FB2;
-      for(let i=0;i<cuts.length-1;i++){
-        const xa=cuts[i], xb=cuts[i+1];
-        const x0=mmX(xa)+(xa<=0.002?FA:FB2), x1=mmX(xb)-(xb>=0.998?FA:FB2);
-        if(x1-x0>1) g+=gLn(x0,ya,x1,ya)+gLn(x0,yb,x1,yb);
-      }
-    });
-    // 开启扇：扇框双线（外线贴邻框/梃面内让搭接+1mm 视觉间隙，内线=外线+扇小面C，玻璃贴扇内线）；
-    // 开启符号两端仍严格落在扇外框角上（不内缩留白）
-    open.forEach(c=>{
-      const so=(c[0]<=0.002?FA:FB2)+LAP+1, eo=(c[1]>=0.998?FA:FB2)+LAP+1, to=(c[2]<=0.002?FA:FB2)+LAP+1, bo=(c[3]>=0.998?FA:FB2)+LAP+1;
-      const x0=L+IW*c[0],x1=L+IW*c[1],y0=T+IH*c[2],y1=T+IH*c[3];
-      g+=`<rect x="${x0}" y="${y0}" width="${x1-x0}" height="${y1-y0}" fill="#fff" opacity=".2" stroke="none"/>`;
-      const ox0=x0+so, ox1=x1-eo, oy0=y0+to, oy1=y1-bo;
-      g+=gRectPx(ox0,oy0,ox1,oy1);
-      if(ox1-ox0-2*SC>4 && oy1-oy0-2*SC>4) g+=gRectPx(ox0+SC,oy0+SC,ox1-SC,oy1-SC,1.1);
-      const TL=[ox0,oy0],TR=[ox1,oy0],BL=[ox0,oy1],BR=[ox1,oy1];
-      const P=[(ox0+ox1)/2,oy1];
-      const right=(c[0]+c[1])/2>0.5;
-      const M=right?[ox1,(oy0+oy1)/2]:[ox0,(oy0+oy1)/2];
-      const ln=(a,b)=>`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#7a828d" stroke-width="1.5" stroke-dasharray="7 6" vector-effect="non-scaling-stroke"/>`;
-      g+= right? ln(M,TL)+ln(M,BL) : ln(M,TR)+ln(M,BR);
-      g+= ln(P,TL)+ln(P,TR);
+    geomPrims(GM,{}).forEach(p=>{
+      const w = p.cls==='glass' ? 1.1 : (p.cls==='sym' ? 1.5 : 1.3);
+      const st= p.cls==='sym' ? '#7a828d' : '#1a1f26';
+      const da= p.cls==='sym' ? ' stroke-dasharray="7 6"' : '';
+      g+=`<line x1="${mmX(p.x1)}" y1="${mmY(p.y1)}" x2="${mmX(p.x2)}" y2="${mmY(p.y2)}" stroke="${st}" stroke-width="${w}"${da} vector-effect="non-scaling-stroke"/>`;
     });
     // 外包尺寸标注（不参与镜像翻转）
     let dimLabel='';
@@ -3505,50 +3576,23 @@
   const libTabs = document.getElementById('libTabs');
 
   function thumbSVG(it){
-    const H=100, Wd=Math.max(34, Math.round(100*it.ratio));
-    const g = it.mirror ? `translate(${Wd},0) scale(-1,1)` : '';
-    const pad=5, iw=Wd-10, ih=90;                 // 框内可用区（与外框、梃线同一坐标系）
-    // 双线画法（6.2.123，与主画布同口径）：框/中梃/扇/压线双线；毫米偏移按名义窗高 2000mm 折算
-    const P0=(typeof profiles!=='undefined'&&profiles[0])||{frame:31,mullion:27,sash:47,beadH:22,lap:5};
-    const FA=P0.frame, FB2=P0.mullion/2, SC=P0.sash, BEAD=P0.beadH||22, LAP=P0.lap||5;
-    const NOM=2000;                               // 缩略图名义窗高：1 个窗高单位 = NOM/100 mm
-    const mx=mm=>mm*iw/(it.ratio*NOM), my=mm=>mm*ih/NOM;
-    let inner = `<rect x="${pad}" y="${pad}" width="${iw}" height="${ih}" fill="#c9ced6" opacity=".55" stroke="#3a414c" stroke-width="1.6" vector-effect="non-scaling-stroke"/>`;
-    const ln=(x1,y1,x2,y2,w)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#3a414c" stroke-width="${w||0.9}" vector-effect="non-scaling-stroke"/>`;
-    const rect=(x0,y0,x1,y1,w)=>ln(x0,y0,x1,y0,w)+ln(x1,y0,x1,y1,w)+ln(x1,y1,x0,y1,w)+ln(x0,y1,x0,y0,w);
-    const fAx=mx(FA), fAy=my(FA);
-    if(fAx>0.7 && fAy>0.7) inner+=rect(pad+fAx,pad+fAy,pad+iw-fAx,pad+ih-fAy);                   // 框内线
-    const gx0=pad+mx(FA+BEAD), gx1=pad+iw-mx(FA+BEAD), gy0=pad+my(FA+BEAD), gy1=pad+ih-my(FA+BEAD);
-    if(gx1-gx0>4 && gy1-gy0>4 && mx(BEAD)>0.5) inner+=`<rect x="${gx0}" y="${gy0}" width="${gx1-gx0}" height="${gy1-gy0}" fill="none" stroke="#3a414c" stroke-width="0.7" vector-effect="non-scaling-stroke"/>`;  // 玻璃/压线线
-    const hYs=(it.h||[]).map(s=>s[0]);
-    vSegsOf(it.v).forEach(sg=>{
-      const x=pad+iw*sg.x;
-      let ya=pad+ih*sg.y0, yb=pad+ih*sg.y1;
-      if(sg.y0<=0.002) ya=pad+fAy; else { const hy=hYs.find(hh=>Math.abs(hh-sg.y0)<0.012); if(hy!=null) ya=pad+ih*hy-my(FB2); }
-      if(sg.y1>=0.998) yb=pad+ih-fAy; else { const hy=hYs.find(hh=>Math.abs(hh-sg.y1)<0.012); if(hy!=null) yb=pad+ih*hy+my(FB2); }
-      if(my(FB2)>0.6 && mx(FB2)>0.6){ const x1=x-mx(FB2), x2=x+mx(FB2); inner+=ln(x1,ya,x1,yb)+ln(x2,ya,x2,yb); }
-      else inner+=ln(x,ya,x,yb,1.4);
+    // 分辨率提到 200 单位：卡片显示尺寸不变，但单位更细，框/梃/扇的双线才分得开（不能再退化成单粗线）
+    const H=200, Wd=Math.max(72, Math.round(200*it.ratio));
+    const pad=11, iw=Wd-22, ih=178;
+    // 与主画布同一份几何（geomModel + 默认尺寸）+ 同一份图元（geomPrims），图库预览必定等于导入后的画布
+    const dimT=defaultDimOf(it);
+    const GM=geomModel(it, dimT);
+    const prims=geomPrims(GM,{minX:0.95/iw, minY:0.95/ih});
+    const X=r=>pad+iw*r, Y=r=>pad+ih*r;
+    const tr = GM.mirror ? `translate(${Wd},0) scale(-1,1)` : '';
+    let inner = `<rect x="${pad}" y="${pad}" width="${iw}" height="${ih}" fill="#c9ced6" opacity=".55" stroke="#3a414c" stroke-width="0.9" vector-effect="non-scaling-stroke"/>`;
+    prims.forEach(p=>{
+      const w = p.cls==='glass' ? 0.45 : (p.cls==='sym' ? 0.6 : 0.55);
+      const st= p.cls==='sym' ? '#5a6270' : '#3a414c';
+      const da= p.cls==='sym' ? ' stroke-dasharray="3 2"' : '';
+      inner+=`<line x1="${X(p.x1)}" y1="${Y(p.y1)}" x2="${X(p.x2)}" y2="${Y(p.y2)}" stroke="${st}" stroke-width="${w}"${da} vector-effect="non-scaling-stroke"/>`;
     });
-    (it.h||[]).forEach(s=>{
-      const y=pad+ih*s[0], xA=pad+iw*s[1], xB=pad+iw*s[2];
-      const endL=s[1]<=0.002? mx(FA):mx(FB2), endR=s[2]>=0.998? mx(FA):mx(FB2);
-      if(my(FB2)>0.6 && mx(FB2)>0.6){ inner+=ln(xA+endL,y-my(FB2),xB-endR,y-my(FB2))+ln(xA+endL,y+my(FB2),xB-endR,y+my(FB2)); }
-      else inner+=ln(xA,y,xB,y,1.4);
-    });
-    (it.open||[]).forEach(c=>{
-      const so=(c[0]<=0.002?FA:FB2)+LAP+1, eo=(c[1]>=0.998?FA:FB2)+LAP+1, to=(c[2]<=0.002?FA:FB2)+LAP+1, bo=(c[3]>=0.998?FA:FB2)+LAP+1;
-      const x0=pad+iw*c[0]+mx(so), x1=pad+iw*c[1]-mx(eo), y0=pad+ih*c[2]+my(to), y1=pad+ih*c[3]-my(bo);
-      if(x1-x0>3 && y1-y0>3) inner+=rect(x0,y0,x1,y1,0.8);                                        // 扇框外线
-      const TL=[x0,y0], TR=[x1,y0], BL=[x0,y1], BR=[x1,y1];
-      const mid=(y0+y1)/2, P=[(x0+x1)/2,y1];
-      const right=(c[0]+c[1])/2 > 0.5;             // 对开双扇：左格左开、右格右开
-      const M=right?[x1,mid]:[x0,mid];
-      const lnk=(a,b)=>`<line x1="${a[0]}" y1="${a[1]}" x2="${b[0]}" y2="${b[1]}" stroke="#5a6270" stroke-width="1" stroke-dasharray="3 2" vector-effect="non-scaling-stroke"/>`;
-      // 开扇三角：顶点在开启侧边中点，连对侧上下角；内倒三角：顶点朝下（底边中点）连上两角
-      inner+= right ? lnk(M,TL)+lnk(M,BL) : lnk(M,TR)+lnk(M,BR);
-      inner+=lnk(P,TL)+lnk(P,TR);
-    });
-    return `<svg viewBox="0 0 ${Wd} ${H}"><g transform="${g}">${inner}</g></svg>`;
+    return `<svg viewBox="0 0 ${Wd} ${H}"><g transform="${tr}">${inner}</g></svg>`;
   }
 
   // ===== 图库弹窗：固定窗 / 单扇窗 / 双扇窗 分组横排 =====
@@ -3933,54 +3977,19 @@
     const ox=padL+(availW-dw)/2, oy=padT+(availH-dh)/2;
     const Xmm=v=>ox+v*k, Ymm=v=>oy+v*k;
     const ink='#1f2733', dimC='#2f6db5';
-    let g=`<rect x="${ox}" y="${oy}" width="${dw}" height="${dh}" fill="#eef2f6" stroke="${ink}" stroke-width="1.6"/>`;
-    // 扇高录入小于整高（窗型本身无分界梃）：余量当“下亮”，在扇底补一根通宽横梃，竖梃止于该横梃
+    // 录入的上亮 / 扇高 / 下亮（图纸右侧标注与图注用；分格线本身由 geomModel 统一给出）
     const _top=Number(it.top)||0, _sh=Number(it.sh)||0, _bot=Number(it.bot)||0;
     const _extra=(_sh>0 && _sh<Hmm && (_top+_sh+_bot)<Hmm && !(win&&(win.h||[]).length))? Math.round(Hmm-(_top+_sh+_bot)) : 0;
-    const _yCut=_extra>0? Ymm(_top+_sh) : (oy+dh);
+    let g=`<rect x="${ox}" y="${oy}" width="${dw}" height="${dh}" fill="#eef2f6" stroke="${ink}" stroke-width="1.6"/>`;
+    // 图纸窗型与画布 / 图库同源：geomModel + geomPrims（双线画法：框内线、梃双线、扇框双线、压线、45°拼角、开启折线）
+    // 只做归一化 → 图纸坐标映射，几何口径与屏幕完全一致
     if(win){
-      vSegsOf(win.v).forEach(sg=>{
-        const x=Xmm(sg.x*Wmm);
-        // 竖梃止于横梃：端点映射同画布（录入扇高时 mid 端对齐扇底）
-        const myY=y=>{
-          if(!(_sh>0||_top>0||_bot>0)) return y;
-          if(y<=0.002) return _top>0? _top/Hmm : 0;
-          if(y>=0.998) return 1;
-          if(y<=0.5) return (_top>0? _top/Hmm : y);
-          const bY=(_top+_sh)/Hmm;
-          return bY<0.998? bY : y;
-        };
-        const ya=oy+dh*myY(sg.y0), yb=oy+dh*Math.min(myY(sg.y1), _extra>0? (_top+_sh)/Hmm : 1);
-        g+=`<line x1="${x}" y1="${ya}" x2="${x}" y2="${yb}" stroke="${ink}" stroke-width="1.15"/>`;
-      });
-      (win.h||[]).forEach(seg=>{
-        const y=Ymm(seg[0]*Hmm), xa=Xmm(seg[1]*Wmm), xb=Xmm(seg[2]*Wmm);
-        g+=`<line x1="${xa}" y1="${y}" x2="${xb}" y2="${y}" stroke="${ink}" stroke-width="1.15"/>`;
-      });
-      (win.open||[]).forEach(c=>{
-        const x0=Xmm(c[0]*Wmm), x1=Xmm(c[1]*Wmm), y0=Ymm(c[2]*Hmm), y1=Ymm(c[3]*Hmm);
-        g+=`<rect x="${Math.min(x0,x1)}" y="${Math.min(y0,y1)}" width="${Math.abs(x1-x0)}" height="${Math.abs(y1-y0)}" fill="none" stroke="${ink}" stroke-width=".95" stroke-dasharray="3.4 2.2"/>`;
-        const toL=(c[0]+c[1])/2<=0.5;
-        const hx=toL?x0:x1, px=toL?x1:x0;
-        // 开启扇符号跟窗型走：平开内倒 = 平开三角 + 内倒 V 折线两条都给；全部用虚线（与画布一致）
-        const typ=String(c[4]||'');
-        let isTilt=/tilt/.test(typ);
-        if(!typ){
-          // 图库窗型没存开启类型：内开窗自然按平开内倒出图，其它类别按平开
-          let cat='内开窗';
-          try{ cat=winTypeCategory(it.winId||(win&&win.id)); }catch(e){}
-          isTilt=(cat==='内开窗');
-        if(win && _extra>0){
-      g+=`<line x1="${ox}" y1="${_yCut}" x2="${ox+dw}" y2="${_yCut}" stroke="${ink}" stroke-width="1.15"/>`;
-    }
-    }
-        const dash='stroke-dasharray="3 2"';
-        g+=`<polyline points="${px},${y0+1} ${hx},${(y0+y1)/2} ${px},${y1-1}" fill="none" stroke="${ink}" stroke-width=".9" ${dash}/>`;
-        if(isTilt){
-          // 内倒折线：两端必须落在扇的左上角 / 右上角（与画布同口径），中点落在扇底边，成「V」
-          g+=`<polyline points="${x0},${y0} ${(x0+x1)/2},${y1} ${x1},${y0}" fill="none" stroke="${ink}" stroke-width=".9" ${dash}/>`;
-        }
-        // 已用折线表达开启方式，图纸上不再重复写「左开/左开内倒扇」文字
+      const GM=geomModel(win, dimOfItem(it, win));
+      const qx=r=>ox+r*dw, qy=r=>oy+r*dh;
+      geomPrims(GM,{}).forEach(p=>{
+        const w=p.cls==='glass' ? 0.75 : (p.cls==='sym' ? 0.9 : 1.15);
+        const da=p.cls==='sym' ? ' stroke-dasharray="3 2"' : '';
+        g+=`<line x1="${qx(p.x1)}" y1="${qy(p.y1)}" x2="${qx(p.x2)}" y2="${qy(p.y2)}" stroke="${ink}" stroke-width="${w}"${da} vector-effect="non-scaling-stroke"/>`;
       });
     }
     // —— 尺寸标注（全部画在固定单位的画布坐标里，字号不随窗型缩放）
