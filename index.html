@@ -2118,19 +2118,22 @@
         if(x1-x0>0.001){ L(x0,ya,x1,ya,'edge'); L(x0,yb,x1,yb,'edge'); }
       }
     });
-    // 固定格：玻璃线 + 压线（横压线通长到框/梃内面，竖压线两端各让 1 个压线高 beadH）
+    // 压线环（框侧 / 梃侧 / 扇侧同一口径）：压线宽度一律 = 压线高 BEAD，不再用玻璃余量当内缩
+    //   横压线左右通长（从一侧构件内面到另一侧），竖压线上下通到压线外侧，横竖在角部形成 90° 切口
+    const railRing=(oL,oT,oR,oB)=>{
+      const iL=oL+sx(BEAD), iR=oR-sx(BEAD), iT=oT+sy(BEAD), iB=oB-sy(BEAD);
+      if(iR-iL<=0.001 || iB-iT<=0.001) return;
+      L(oL,iT,oR,iT,'glass');   // 上横压线：通长
+      L(oL,iB,oR,iB,'glass');   // 下横压线：通长
+      L(iL,oT,iL,oB,'glass');   // 左竖压线：切口通到压线外侧
+      L(iR,oT,iR,oB,'glass');   // 右竖压线
+    };
+    // 固定格：每片玻璃只画这一圈压线（压线内边即玻璃边），不再另画贴梃的余量线（那会变成半截线）
     (GM.fixeds||[]).forEach(fr=>{
       const fx0=fr[0], fx1=fr[1], fy0=fr[2], fy1=fr[3];
-      const inL=(fx0<=0.002? fAx : sx(FB2)), inR=(fx1>=0.998? fAx : sx(FB2));
-      const inT=(fy0<=0.002? fAy : sy(FB2)), inB=(fy1>=0.998? fAy : sy(FB2));
-      const gL=fx0+inL+sx(gap), gR=fx1-inR-sx(gap), gT=fy0+inT+sy(gap), gB=fy1-inB-sy(gap);
-      if(gR-gL<=0.001||gB-gT<=0.001) return;
-      box(gL,gT,gR,gB,'glass');                       // 玻璃边线
-      const oL=fx0+inL, oR=fx1-inR;                    // 框/梃内面
-      const bTop=gT-sy(BEAD), bBot=gB+sy(BEAD);
-      L(oL,bTop,oR,bTop,'glass'); L(oL,bBot,oR,bBot,'glass');   // 横压线：通长
-      L(gL-sx(BEAD),gT,gL-sx(BEAD),gB,'glass');                 // 竖压线：两端各让 beadH
-      L(gR+sx(BEAD),gT,gR+sx(BEAD),gB,'glass');
+      const oL=fx0+((fx0<=0.002)? fAx : sx(FB2)), oR=fx1-((fx1>=0.998)? fAx : sx(FB2));
+      const oT=fy0+((fy0<=0.002)? fAy : sy(FB2)), oB=fy1-((fy1>=0.998)? fAy : sy(FB2));
+      railRing(oL,oT,oR,oB);
     });
     // 开启扇：扇框双线 + 45° 拼角 + 扇压线内边线；开启折线连接压线内边的角点与中点
     (GM.open||[]).forEach(c=>{
@@ -2144,10 +2147,10 @@
         box(ix0,iy0,ix1,iy1,'edge');
         L(ox0,oy0,ix0,iy0,'edge'); L(ox1,oy0,ix1,iy0,'edge'); L(ox0,oy1,ix0,iy1,'edge'); L(ox1,oy1,ix1,iy1,'edge');
       } else { ix0=ox0; ix1=ox1; iy0=oy0; iy1=oy1; }
-      // 扇压线内边（最内侧边线）：扇框内线再内缩一个压线高
+      // 扇压线：与框压线同宽（BEAD）、同切口规则；压线内边就是开启折线要连接的边
+      railRing(ix0,iy0,ix1,iy1);
       let bx0=ix0+sx(BEAD), bx1=ix1-sx(BEAD), by0=iy0+sy(BEAD), by1=iy1-sy(BEAD);
-      if(bx1-bx0>0.001&&by1-by0>0.001){ box(bx0,by0,bx1,by1,'glass'); }
-      else { bx0=ix0; bx1=ix1; by0=iy0; by1=iy1; }
+      if(!(bx1-bx0>0.001&&by1-by0>0.001)){ bx0=ix0; bx1=ix1; by0=iy0; by1=iy1; }
       const TL=[bx0,by0], TR=[bx1,by0], BL=[bx0,by1];
       const P=[(bx0+bx1)/2, by1];
       const right=(c[0]+c[1])/2 > 0.5;
