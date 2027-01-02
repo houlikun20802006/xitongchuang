@@ -2198,9 +2198,11 @@
       // 执手图块（6.2.131）：直接用 CAD「执手」块的线段几何落图，块原点=CAD 插入点（=HD_T 定位点），
       // 高度按扇高限幅（不超过扇高 26%、扇宽 30%），画布 / 图库缩略图 / A4 图纸三处同源同比例
       if(c[5]!=null && c[5]>=0 && c[5]<=1 && typeof HANDLE_BLOCK!=='undefined'){
-        const hx=c[0]+c[5]*(c[1]-c[0]), hy=(oy0+oy1)/2;
+        // 执手定位（6.2.133 用户口径）：横向落在【扇型材中线】——扇外线 ox 与扇内线 ix 的正中间（偏心 SC/2），
+        // 不再贴在玻璃/压线边上；竖向仍取扇高中线；块整体缩到 65%（用户要求 60%~70%），并按扇尺寸限幅
+        const hx=(c[5]>0.5)? (ox1-sx(SC/2)) : (ox0+sx(SC/2)), hy=(oy0+oy1)/2;
         const sashWmm=Math.max(1,(c[1]-c[0])*Wmm), sashHmm=Math.max(1,(c[3]-c[2])*Hmm);
-        const kBlk=Math.min(1, 0.26*sashHmm/HANDLE_BLOCK_BOX.h, 0.30*sashWmm/HANDLE_BLOCK_BOX.w);
+        const kBlk=Math.min(0.65, 0.26*sashHmm*0.65/HANDLE_BLOCK_BOX.h, 0.30*sashWmm*0.65/HANDLE_BLOCK_BOX.w);
         const sgn=(c[5]>0.5? -1: 1);   // 执手在扇右侧时块整体镜像，与 CAD 插入的 X 比例一致
         for(let q=0;q<HANDLE_BLOCK.length;q++){
           const sg=HANDLE_BLOCK[q];
